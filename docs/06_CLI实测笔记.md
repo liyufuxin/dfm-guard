@@ -133,7 +133,38 @@ C:\Users\<user>\Documents\LCEDA-Pro\projects\<工程友好名>\<工程友好名>
 ## 9. 待补测
 
 - [x] `open --headless` 打开工程后文档是否落盘 → 已确认落盘（见 §7）
-- [ ] `.epcb2` 中 `TRACK`/`PAD`/`VIA`/`FILL` 记录的确切字段（决定 DFM 规则能否只用文件读取）
+- [x] `.epcb2` 中走线/过孔记录的确切字段 → 已确认（见 §10），规则可完全走文件读取
+- [ ] `PAD` / `POUR` / `POLYLINE(板框)` 记录的确切字段（决定阻焊桥、板边距离、孤铜三条规则）
 - [ ] `ISCH_SourceDrcCheckResult` 的字段能否直接映射到 `Finding.severity`
 - [ ] 4 层板与 2 层板在源数据结构上的差异
 - [ ] 会话关闭后工程目录哈希是否变化（证明"只读"承诺）
+
+## 10. `.epcb2` 走线/过孔字段实测（已定型）
+
+用 API 造出 6 条走线 + 4 个过孔后回读磁盘文件，记录如下（`头部||负载|`）：
+
+```json
+{"type":"LINE","ticket":426,"id":"b5ff8a3700761a87"}||{"partitionId":"","groupId":0,"netName":"","layerId":1,"startX":10,"startY":10,"endX":30,"endY":10,"width":0.25,"locked":false,"zIndex":-1}|
+{"type":"VIA","ticket":432,"id":"9db7270c63c08347"}||{"partitionId":"","groupId":0,"netName":"","ruleName":"","centerX":12,"centerY":34,"holeDiameter":0.3,"viaDiameter":0.6,"viaType":"NORMAL","topSolderExpansion":null,"bottomSolderExpansion":null,"locked":false,"unusedInnerLayers":[],"propagationDelay":0}|
+```
+
+要点：
+- 单位 **mm**，层用数字 ID（TOP=1 / BOTTOM=2 / BOARD_OUTLINE=11，取自 `EPCB_LayerId`）。
+- 环宽要自己算：`(viaDiameter - holeDiameter) / 2`，文件里没有现成字段。
+- 一个 159 行的板子共 24 种记录类型（`LAYER` 60 条、`PRIMITIVE` 53 条、`RULE` 16 条…），几何只关心 `LINE/VIA/PAD/POLYLINE/POUR`。
+
+### 端到端验证（这就是 W2 的验收）
+
+```bash
+node src/cli/index.mjs dump  "$P"   # tracks=6 vias=4 minTrackWidth=0.076 minViaAnnulus=0.02
+node src/cli/index.mjs check "$P"   # P0=2（DFM-W01 @(10,26) · DFM-V02 @(24,34)），exit=1
+```
+
+两条命中坐标与生成时埋点的坐标完全一致 → **文件读取路径可信**，不需要启动编辑器。
+
+### 造数据的方法（可复用，W4 造 case 用这个）
+
+`invoke` 调 `eda.pcb_PrimitiveLine.create(net, layer, x1, y1, x2, y2, width)` 与
+`eda.pcb_PrimitiveVia.create(net, x, y, holeDiameter, viaDiameter)`，再 `eda.pcb_Document.save()`。
+**前提：必须先用 `eda.dmt_EditorControl.openDocument(pcbUuid)` 激活 PCB 文档**，否则报
+`Cannot read properties of null (reading 'primitiveId')`——这是最容易踩的坑。

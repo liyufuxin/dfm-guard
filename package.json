@@ -1,0 +1,16 @@
+{
+  "name": "eda-dfm-guard",
+  "version": "0.1.0",
+  "private": false,
+  "description": "嘉立创EDA 工程可制造性（DFM）检查助手：一条命令告诉你 AI 画的板能不能做出来、会在哪加价、该改哪一处",
+  "type": "module",
+  "bin": { "dfm-guard": "./src/cli/index.mjs" },
+  "scripts": {
+    "dump": "node src/cli/index.mjs dump",
+    "check": "node src/cli/index.mjs check",
+    "test": "node --test test/*.test.mjs"
+  },
+  "keywords": ["easyeda", "lceda", "jlcpcb", "dfm", "drc", "pcb", "mcp"],
+  "license": "MIT",
+  "engines": { "node": ">=18" }
+}

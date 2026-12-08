@@ -1,0 +1,7 @@
+{
+  "name": "case1-clean",
+  "content": "DFM Guard 测试案例（由真实 EDA 输出生成，仅修改几何参数）",
+  "format": "folder",
+  "boards": [],
+  "pcb_count": 1
+}

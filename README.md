@@ -54,6 +54,9 @@ npx dfm-guard doctor
 ## 运行命令
 
 ```bash
+# 数据层自检：只读工程文件，打印板级模型摘要（不需要装 EDA）
+npx dfm-guard dump  "<工程目录或 .eprj3 文件>"
+
 # 检查一块板（默认使用常规工艺档位）
 npx dfm-guard check --project ./cases/case2-violations/board.eprj3
 
