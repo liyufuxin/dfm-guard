@@ -64,9 +64,76 @@ cd "D:/新建文件夹/lceda-pro" && ./lceda-pro.exe --help
 - 启动自检序列确定为：`doctor`（校验 `connected`）→ `mode query` → `functions` → `open --headless` → `session close`。
 - 新增一条 README 故障排查：安装路径含中文时检测脚本可能失效，用 `--client-path` 显式指定。
 
-## 6. 待补测
+## 6. 端到端实测：无窗口建工程成功（2026-12-09 00:20）
 
-- [ ] `open --headless` 打开真实工程后，`invoke` 取走线坐标与宽度的实际返回结构
+```bash
+lceda-pro activate                     # {"status":"activated"}
+lceda-pro doctor                       # connected:true, versionMatch:true
+lceda-pro open --headless true         # 返回 sessionId（无窗口）
+lceda-pro invoke --session <sid> --code-file create-project.js
+```
+
+结果：
+
+```json
+{"ok":true,"value":{"uuid":"f073368a...5843","info":{...},"state":"notLoaded"}}
+```
+
+创建参数要点：`projectName` 只允许 `a-zA-Z0-9-`，中文只能放在 `projectFriendlyName`。工程落到：
+
+```
+C:\Users\<user>\Documents\LCEDA-Pro\projects\<工程友好名>\<工程友好名>.eprj3
+```
+
+## 7. 关键发现：`.eprj3` 是**文件夹化、行式 JSON** 格式
+
+打开工程并触发文档初始化后，磁盘结构变成：
+
+```
+<工程名>/
+├── <工程名>.eprj3          工程索引 JSON（boards/pcb_count/format:"folder"）
+├── eprj3-intro.md          官方格式说明（自动生成）
+├── sch/Schematic1/
+│   ├── P1.esch2            原理图页源（81K，行式 JSON）
+│   ├── Schematic1.ecfg     设计规则配置
+│   └── Schematic1.evar     装配变体
+├── pcb/PCB1.epcb2          PCB 源（行式 JSON）
+└── panel/Panel1.epan2      面板源
+```
+
+`.epcb2` 每行一条 JSON 记录，靠 `type` 区分：
+
+```
+{"type":"DOCHEAD","ticket":4}||{"docType":"PCB","uuid":"817148e0...","editVersion":"4.1.126"}|
+{"type":"META","ticket":4,"id":"META"}||{"title":"PCB1","board":"6e50d9171d58aa4c"}|
+```
+
+### 这条发现推翻了原架构（ADR-001）
+
+| | 原方案 | 新方案 |
+|---|---|---|
+| 读数据 | 必须启动客户端 + 登录 + `invoke` | **直接读磁盘 `.epcb2` / `.esch2` 文本** |
+| 评委复现成本 | 要装 EDA、登录、版本对齐 | `npm i` 就能跑，无需 EDA |
+| CI | 跑不了 | 可跑 |
+| 只读承诺 | 靠代码自觉 | 天然成立（只做文件读取） |
+
+**结论：采用双模读取器（dual-mode reader）。**
+- `--data-source file`（默认）：直接解析磁盘源文件，无依赖。**评委和 CI 走这条。**
+- `--data-source live`：通过 `invoke` 读运行中编辑器，用于"改版后即时复检"场景，也是作品演示的亮点。
+
+这个改动同时消掉了原计划最大的风险（"PCB source 是 alpha，可能读不全"）——文件格式是稳定的文本，读不全可以自己补。
+
+## 8. 其他实测坑
+
+1. `session close` 的参数是 `--session <id>`，不是 `--id`（`--id` 报 `INVALID_ARGS: session is required`）。
+2. **批量 `open` 必须带 `--destroy true`**，否则每开一次泄漏一个完整编辑器窗口并常驻一个 renderer。实测两次 open 后必须显式销毁，否则 `session list` 里长期挂着 `alive`。
+3. 新建工程**不初始化任何文档**，但**打开**工程时会自动带出 `Board1` + `Schematic1`(含页 `P1`) + `PCB1`。此时 `createSchematic()` / `createPcb()` 返回 `undefined`（看起来像失败），实际文档已存在。**判空逻辑必须回读 `getAllSchematicsInfo()` 确认，不能凭返回值判定失败。**
+4. 工程树是异步更新的，写完文档立刻读会拿到旧数据，需 `waitForReady()` + 延时回读。
+
+## 9. 待补测
+
+- [x] `open --headless` 打开工程后文档是否落盘 → 已确认落盘（见 §7）
+- [ ] `.epcb2` 中 `TRACK`/`PAD`/`VIA`/`FILL` 记录的确切字段（决定 DFM 规则能否只用文件读取）
 - [ ] `ISCH_SourceDrcCheckResult` 的字段能否直接映射到 `Finding.severity`
 - [ ] 4 层板与 2 层板在源数据结构上的差异
 - [ ] 会话关闭后工程目录哈希是否变化（证明"只读"承诺）
