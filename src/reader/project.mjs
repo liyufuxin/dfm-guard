@@ -54,12 +54,15 @@ export function loadBoard(inputPath, { pcbName } = {}) {
   const text = readFileSync(target.path, 'utf8');
   const records = readRecords(text);
   const model = buildBoardModel(records);
+  // 报告要跨平台可比：Windows 的 path.join 产出反斜杠，会让同一工程在
+  // Linux CI 与本地 Windows 生成不同 JSON，导致快照 diff 永远失败。
+  const toPosix = (p) => String(p).replaceAll('\\', '/');
   return {
     project: {
-      dir,
+      dir: toPosix(dir),
       name: index.name || basename(dir),
       pcb: target.name,
-      pcbFile: target.path,
+      pcbFile: toPosix(target.path),
       pcbCount: index.pcb_count ?? files.length,
       byteLength: Buffer.byteLength(text, 'utf8'),
     },

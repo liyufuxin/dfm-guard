@@ -8,7 +8,7 @@
     "dir": "cases/case2-violations",
     "name": "case2-violations",
     "pcb": "PCB1",
-    "pcbFile": "cases\\case2-violations\\pcb\\PCB1.epcb2",
+    "pcbFile": "cases/case2-violations/pcb/PCB1.epcb2",
     "pcbCount": 1,
     "byteLength": 7958
   },
