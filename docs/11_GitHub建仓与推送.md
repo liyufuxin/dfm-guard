@@ -1,208 +1,204 @@
 # GitHub 建仓与推送
 
-> 状态：本地已就绪。分支 `main`，20 条提交，61 个跟踪文件，`.git` 840 KB，无敏感文件泄漏。
-> 唯一卡点：本机到 `github.com` 的出网被阻断（诊断见 §1）。
+> 本地状态：分支 `main`，21 条提交，61 个跟踪文件，`.git` 840 KB，无敏感文件，单测 36/36 通过。
+> 网络状态：**GitHub 直连可用**（实测见 §1）。唯一缺的是本机没装 `git.exe`。
 
 ---
 
-## 1. 通道诊断（2026-12-09 实测）
+## 1. 网络与工具链实测（2026-12-09）
 
-| 目标 | 结果 | 判定 |
+### 1.1 网络：可用
+
+| 测法 | 结果 | 说明 |
 |---|---|---|
-| `https://github.com` | `http=000`，0.23–0.37 s 速断 | TCP 443 被拦 |
-| `https://api.github.com` | `http=000`，0.19 s 速断 | 同上 |
-| `ssh.github.com:443` | TCP 握手成功，**收不到 SSH banner** | 握手后被干扰（非可用通道） |
-| `github.com:22` | 无 banner | 阻断 |
-| `https://gitee.com` | `http=200`，0.82 s | **可用** |
-| `https://www.workbuddy.cn` | `http=200` | 网络本身正常 |
+| `Invoke-WebRequest https://github.com` | **HTTP 200** | PowerShell 走 WinINet，`ProxyEnable=0` 即直连，通 |
+| `git ls-remote https://github.com/octocat/Hello-World.git` | **成功返回 3 个 refs** | git 协议栈直连 GitHub 正常 |
+| `curl.exe https://github.com` | `000` | **不代表网络**——见下 |
 
-**关键判断：**
+**`curl.exe` 返回 000 的三个原因，与 GitHub 无关：**
 
-1. **不是 DNS 污染**。`nslookup github.com` 返回 `20.6.7.17`，是 GitHub 真实 Azure 地址。
-   → 改 hosts、换 DNS（114 / 8.8.8.8）**无效**，别浪费时间。
-2. **不是封号**。0.19 s 的 RST 发生在 TLS 之前，与账号无关。注册新号也一样。
-3. **是 TCP 层阻断**，走 HTTPS 和 SSH 都被拦。
-4. 我这里的 shell 带沙箱代理（`http_proxy=127.0.0.1:50438`），绕开代理直连同样 000。
-   → 但这是**当前 shell 的出口**，不等于你本机浏览器也一样。
+1. 我这个执行环境注入了 `HTTP_PROXY=http://127.0.0.1:5xxxx`（端口每次不同），那个本地代理连不上 GitHub。
+2. 系统级 `ProxyEnable=0`，即 Windows 真实网络是直连。
+3. 沙箱对 `curl.exe` 的出网有限制，`--noproxy '*'` 也照拦；同一时刻 `Invoke-WebRequest` 与 `git` 都通。
 
-**你自己先验一下（30 秒）：**
+> 教训：**判断 GitHub 可达性用 `Invoke-WebRequest` 或 `git ls-remote`，不要用 `curl.exe`。**
+> 之前"GitHub 被阻断"的结论是 curl 造成的假象，已作废。
 
-```bash
+### 1.2 工具链：缺 git.exe
+
+```
+/mingw64/bin/git        ← WorkBuddy 内置 MinGW，仅在我的执行环境可用
+C:\Program Files\Git\  ← 不存在
+PATH 中无任何 git 相关项
+```
+
+所以在你自己的 PowerShell / CMD 里敲 `git` 一定是：
+
+```
+git : 无法将"git"项识别为 cmdlet、函数、脚本文件或可运行程序的名称
+```
+
+**安装（一条命令，约 50 MB）：**
+
+```powershell
+winget install --id Git.Git -e --source winget
+```
+
+装完**关掉所有终端窗口重开**（PATH 在进程启动时读取，不重开不生效）。验证：
+
+```powershell
+git --version        # 期望 git version 2.x.x
+```
+
+### 1.3 你截图里那条命令为什么报错
+
+```powershell
 curl -s -o /dev/null -w "%{http_code}\n" --max-time 8 https://github.com
 ```
 
-- 返回 `200` / `301` → 走 **路径 A**，5 分钟搞定。
-- 返回 `000` → 走 **路径 C**（Gitee 中转，今天就能落地，且保留全部 20 条提交历史）。
+| 问题 | 原因 |
+|---|---|
+| `缺少参数"SessionVariable"` | PowerShell 里裸写 `curl` 命中的是 **`Invoke-WebRequest` 的别名**，不是 curl 程序。它没有 `-s -o -w` 这些参数 |
+| `%{http_code}` 没被当成字符串 | PowerShell 会尝试解析 `{...}` |
+| `/dev/null` 不存在 | Windows 的空设备是 `NUL` |
+
+**PowerShell 里的正确写法：**
+
+```powershell
+# 显式带 .exe，绕开别名
+curl.exe --noproxy "*" -s -o NUL -w "HTTP=%{http_code}`n" --max-time 10 https://github.com
+
+# 或者干脆用原生命令（推荐，走直连）
+try { (Invoke-WebRequest https://github.com -UseBasicParsing -TimeoutSec 10).StatusCode } catch { $_.Exception.Message }
+```
+
+（`curl.exe` 在本机可能仍受出网限制返回 000，此时以 `Invoke-WebRequest` 的结果为准。）
 
 ---
 
-## 2. 路径 A：网络可用 → 标准推送
+## 2. 路径 A：装 git 后自己推（推荐，最稳）
 
 ### A1. 网页建仓
 
-打开 <https://github.com/new>，按下表填：
+打开 <https://github.com/new>：
 
 | 字段 | 值 |
 |---|---|
 | Repository name | `dfm-guard` |
 | Description | `Bridgeguard — DFM check & AI claim verification for JLCEDA Pro projects` |
-| Visibility | **Public**（赛事要求公开，且 CI 徽章、评委复核都需要） |
+| Visibility | **Public**（赛事要求公开，评委要能复核） |
 | Add a README file | **不勾** |
 | Add .gitignore | **不勾** |
 | Choose a license | **不勾** |
 
-> 三个"不勾"很重要：勾任何一个都会在远端产生一条初始提交，push 时会非快进冲突（`rejected — fetch first`）。
+> 三个"不勾"是硬要求。勾任何一个都会在远端生成一条初始提交，push 时直接
+> `! [rejected] main -> main (fetch first)`，还得 `git pull --rebase` 一次。
+> LICENSE 我们仓库里已经有了（MIT），不需要网页生成。
 
-### A2. 建 Token（HTTPS 密码已废弃）
+### A2. 建 Token
 
 `Settings` → `Developer settings` → `Personal access tokens` → `Tokens (classic)` → `Generate new token (classic)`
 
-- Note: `dfm-guard-push`
-- Expiration: 90 days
-- Scopes: 只勾 **`repo`**
+- Note：`dfm-guard-push`
+- Expiration：90 days
+- Scopes：只勾 **`repo`**
 
-生成后**立刻复制**（只显示一次），形如 `ghp_xxxxxxxx`。
+生成后立刻复制，形如 `ghp_xxxxxxxxxxxx`（只显示一次，页面关掉就再也看不到）。
 
 ### A3. 推送
 
-```bash
-cd "C:/Users/子城遴赴/WorkBuddy/2026-12-08-23-23-08/eda-dfm-guard"
+```powershell
+cd "C:\Users\子城遴赴\WorkBuddy\2026-12-08-23-23-08\eda-dfm-guard"
 git remote add origin https://github.com/<你的用户名>/dfm-guard.git
 git push -u origin main
 ```
 
-提示 `Username` 填 GitHub 用户名，`Password` 填 **token**（不是登录密码）。
+弹窗问凭据时：**Username 填 GitHub 用户名，Password 填 token**（不是登录密码）。
+选 `Git Credential Manager` 存储，之后免输。
 
-首次 push 会弹出 Windows 凭据管理器，选 `Git Credential Manager` 存储，之后免输。
+### A4. 收尾
 
-### A4. 收尾三项
-
-```bash
-# 1. 把仓库地址写进 README（评委从帖子跳过来要先看到）
-#    手工编辑 README 第 4 行下方，加：仓库：https://github.com/<用户名>/dfm-guard
-
-# 2. 确认 CI 起来了（推完 1~2 分钟）
-#    浏览器打开 https://github.com/<用户名>/dfm-guard/actions
-
-# 3. 打 tag，赛事评审常看版本
+```powershell
+# 1. 版本 tag（评审常看）
 git tag -a v0.3.0 -m "v0.3.0: 8 条 DFM 规则 + 外部验证钩子 + MCP server"
 git push origin v0.3.0
+
+# 2. CI 是否变绿
+start https://github.com/<用户名>/dfm-guard/actions
+
+# 3. 回填仓库地址到 README / 报名表 / docs/09 社区帖 / docs/08 视频简介
 ```
 
-### A5. 如果用 gh CLI（更省事）
+### A5. gh CLI 一条龙（装完 git 之后）
 
-```bash
-winget install --id GitHub.cli        # 已装可跳过
-gh auth login                          # 选 HTTPS → 浏览器授权
+```powershell
+winget install --id GitHub.cli -e
+gh auth login                                   # HTTPS → 浏览器授权
 gh repo create dfm-guard --public --source=. --remote=origin --push
 ```
 
-一步完成建仓 + 推送 + 设 upstream。
+建仓 + 推送 + 设 upstream 一步完成，不用手建 token。
 
 ---
 
-## 3. 路径 B：终端不通、但浏览器能开 GitHub
+## 3. 路径 B：不装 git，由我代推
 
-不需要终端联网，靠网页上传。**缺点：丢 commit 历史**（变成一条 initial commit），"连续提交记录"这条赛事加分点会失效。**仅在 A/C 都失败时用。**
+我这边 `git` 与网络都可用（`git ls-remote` 已实测成功）。你若不想装 Git for Windows，可以：
 
-```bash
-cd "C:/Users/子城遴赴/WorkBuddy/2026-12-08-23-23-08/eda-dfm-guard"
-# 生成一份干净归档（只含已跟踪文件，自动排除 node_modules / work / reports/local）
-git archive --format=zip -o ../dfm-guard-src.zip HEAD
-```
+1. 网页建空仓（同 A1，三个"不勾"）。
+2. 建 token（同 A2，只勾 `repo`）。
+3. 把 **仓库 URL + token** 给我，我执行推送。
+4. 我推完**立即把 token 从 `.git/config` 中移除**（remote 改回不带凭据的 URL），并提示你到 GitHub 页面 Revoke 该 token。
 
-浏览器建仓（同 A1，三个"不勾"）→ 仓库页点 `uploading an existing file` →
-**把 zip 解压后的文件夹整体拖进去**（GitHub 支持拖目录，保留层级）→ Commit changes。
-
-> 61 个文件，体积 <1 MB，不会触发网页上传限制（单文件 25 MB / 单次 100 文件）。
+> 这一条不主动做，因为 token 等同账号写权限。愿意走就说一声。
 
 ---
 
-## 4. 路径 C：Gitee 中转 → GitHub Import（推荐兜底）
+## 4. 路径 C：Gitee 中转（仅在 GitHub 真的不可达时）
 
-`gitee.com` 实测 `200`，国内直连无需任何特殊手段。**保留全部 20 条提交历史和作者信息**，比路径 B 好一个量级。
+`gitee.com` 实测 `200`，国内直连无需特殊手段。**能保住全部 21 条提交历史**，比网页上传 zip 强得多。
 
-### C1. Gitee 建仓并推送
-
-打开 <https://gitee.com/projects/new>：
-
-| 字段 | 值 |
-|---|---|
-| 仓库名称 | `dfm-guard` |
-| 是否开源 | **公开** |
-| 初始化仓库 | **不勾**（同 A1 理由） |
-| 语言 / .gitignore / 许可证模板 | 全部不选 |
-
-```bash
-cd "C:/Users/子城遴赴/WorkBuddy/2026-12-08-23-23-08/eda-dfm-guard"
+```powershell
 git remote add gitee https://gitee.com/<你的Gitee用户名>/dfm-guard.git
 git push -u gitee main
 ```
 
-> Gitee 推送公开仓库需**实名认证**（个人设置 → 实名认证，身份证 + 人脸，通常几分钟）。没认证会报 `403`。
+然后 <https://github.com/new/import> 填 Gitee 的 clone URL → `Begin import`。
 
-### C2. 从 Gitee 导入到 GitHub（浏览器操作，GitHub 服务端拉取）
+> 这一步是 **GitHub 服务器去拉 Gitee**，你的本机不参与，所以本机不通也不影响。
+> Gitee 推公开仓库需实名认证，否则 `403`。
 
-打开 <https://github.com/new/import>：
-
-| 字段 | 值 |
-|---|---|
-| Your old repository's clone URL | `https://gitee.com/<你的Gitee用户名>/dfm-guard.git` |
-| Repository name | `dfm-guard` |
-| Privacy | **Public** |
-
-点 `Begin import`。仓库 840 KB，通常 30 s 内完成。
-
-> 这一步是 **GitHub 的服务器去拉 Gitee**，你的本机不参与，所以本机到 GitHub 不通**不影响**。
-> 这是本路径成立的全部原因。
-
-导入完成后：
-
-```bash
-cd "C:/Users/子城遴赴/WorkBuddy/2026-12-08-23-23-08/eda-dfm-guard"
-git remote add origin https://github.com/<你的GitHub用户名>/dfm-guard.git
-git fetch origin
-git branch --set-upstream-to=origin/main main
-```
-
-后续网络恢复时，日常同步就是 `git push origin main`。
-
-### C3. 长期维持双远端
-
-```bash
-# 平时两边都推，GitHub 不通时至少 Gitee 是活的
-git remote set-url --add --push origin https://github.com/<用户名>/dfm-guard.git
-git remote set-url --add --push origin https://gitee.com/<用户名>/dfm-guard.git
-```
+**当前不需要走这条**，§1 已证明 GitHub 可直连。留着当备案。
 
 ---
 
-## 5. 常见错误对照
+## 5. 报错对照
 
 | 报错 | 原因 | 解法 |
 |---|---|---|
-| `http=000` / `Failed to connect ... port 443` | TCP 层阻断 | 换出口（手机热点最有效）或走路径 C |
+| `git : 无法将"git"项识别为...` | 未装 Git for Windows | `winget install --id Git.Git -e`，重开终端 |
+| `curl : 缺少参数"SessionVariable"的某个参数` | `curl` 是 `Invoke-WebRequest` 别名 | 写 `curl.exe`，或用 `Invoke-WebRequest` |
 | `remote: Support for password authentication was removed` | 用了账号密码 | 改用 token（A2） |
-| `! [rejected] main -> main (fetch first)` | 建仓时勾了 README/license | `git pull --rebase origin main` 后重推；或删仓重建，三个"不勾" |
-| `Permission denied (publickey)` | 配了 SSH remote 但没 key | 改 HTTPS：`git remote set-url origin https://...` |
-| `Author identity unknown` | 未配 `user.name` / `user.email` | 本仓库已配好（`dfm-guard <dev@local>`），换机器后须重配 |
-| Gitee `403` | 未实名 | 个人设置 → 实名认证 |
-| GitHub Import 卡 `Importing` | 源仓库过大或私有 | 本项目 840 KB 不会；若卡住重试一次 |
+| `! [rejected] main -> main (fetch first)` | 建仓时勾了 README/license/gitignore | `git pull --rebase origin main` 后重推 |
+| `Permission denied (publickey)` | remote 是 SSH 但没配 key | `git remote set-url origin https://...` 改回 HTTPS |
+| `Author identity unknown` | 未配 `user.name`/`user.email` | 本仓库已配 `dfm-guard <dev@local>`；换机器须重配 |
+| `Failed to connect ... port 443` | 真的连不上 | 先按 §1.3 正确测一遍，再换手机热点 |
+| `src refspec main does not match any` | 分支还叫 `master` | `git branch -M main` 补齐 |
 
 ---
 
-## 6. 当前 Git 身份说明
+## 6. Git 身份说明
 
-历史 20 条提交的作者统一为 `dfm-guard <dev@local>`（仓库级配置，非全局）。
+历史 21 条提交作者统一为 `dfm-guard <dev@local>`（仓库级配置）。
 
-- 推上 GitHub 后，这些提交**不会**关联到你的 GitHub 头像 —— 只显示 `dfm-guard`。
-- **不建议**批量 `--reset-author` 改写：会重算全部 commit hash，破坏"立项日至今连续提交"的可验证性。
-- 若日后想关联账号，从下一条提交起把配置改为 `你的GitHub用户名` + `用户名@users.noreply.github.com` 即可，历史保持不变。
+- 推上去后这些提交**不会**关联到你的 GitHub 头像，只显示 `dfm-guard`。
+- **不建议**批量 `--reset-author`：会重算全部 commit hash，破坏"立项日至今连续提交"的可验证性。
+- 想关联账号，从**下一条**提交起把配置改成 `你的用户名` + `用户名@users.noreply.github.com`，历史保持不动。
 
 ---
 
-## 7. 推上去之后立刻做的三件事
+## 7. 推完立刻核对三件事
 
-1. **Actions 变绿** — `https://github.com/<用户名>/dfm-guard/actions`，Node 18/20/22 三档 + 案例快照 diff + MCP 冒烟应全过。红了说明 CI 有环境假设，先修。
-2. **README 首屏可读** — GitHub 渲染的就是 `README.md`，评委第一眼看到的和本地一致；确认表格、Mermaid、代码块都没渲染错。
-3. **仓库地址回填** — 报名表、社区帖（`docs/09`）、视频简介（`docs/08`）三处都要替换成真实 URL。
+1. **Actions 变绿** — Node 18/20/22 三档矩阵 + 案例快照 diff + MCP 冒烟。红了先修，再发帖。
+2. **README 首屏** — GitHub 渲染结果要和本地一致，表格 / 代码块 / 相对链接都不能坏。
+3. **仓库地址回填** — 报名表、`docs/09` 社区帖、`docs/08` 视频简介三处。
