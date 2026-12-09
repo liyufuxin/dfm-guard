@@ -63,7 +63,7 @@ export function loadBoard(inputPath, { pcbName } = {}) {
       name: index.name || basename(dir),
       pcb: target.name,
       pcbFile: toPosix(target.path),
-      pcbCount: index.pcb_count ?? files.length,
+      pcbCount: index.pcb_count || files.length,
       byteLength: Buffer.byteLength(text, 'utf8'),
     },
     recordCount: records.length,

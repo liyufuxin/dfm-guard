@@ -6,7 +6,7 @@
     "version": "0.3.0",
     "module": "external-verification-hook"
   },
-  "generatedAt": "2026-12-09T14:23:30.235Z",
+  "generatedAt": "2026-12-09T14:42:50.280Z",
   "stage": "first-pass",
   "decision": "REFUSED",
   "nextAction": "先给出解释（--explain <文件>），再修正工程或修正声明，然后重新验证。",

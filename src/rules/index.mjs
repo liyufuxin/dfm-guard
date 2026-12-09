@@ -110,7 +110,7 @@ function copperItems(model) {
       layerId: p.layerId,
       box: p.box,
       half: 0,
-      at: { x: p.box.cx, y: p.box.cy },
+      at: { x: p.box.x + p.box.w / 2, y: p.box.y + p.box.h / 2 },
     });
   }
   for (const v of model.vias) {

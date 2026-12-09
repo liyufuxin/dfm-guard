@@ -6,7 +6,7 @@
     "version": "0.3.0",
     "module": "external-verification-hook"
   },
-  "generatedAt": "2026-12-09T14:23:30.996Z",
+  "generatedAt": "2026-12-09T14:42:51.170Z",
   "stage": "first-pass",
   "decision": "SIGNED_WITH_GAPS",
   "nextAction": "已带缺口签字：上面列出的声明未被外部信号覆盖，报告中已标注，不得对外声称已验证。",

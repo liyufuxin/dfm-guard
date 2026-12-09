@@ -17,6 +17,53 @@ import {
 
 const dist = (x1, y1, x2, y2) => Math.hypot(x2 - x1, y2 - y1);
 
+/** 平面旋转（度，逆时针）。0/90/180/270 走精确分支，避免浮点误差。 */
+function rotatePoint(x, y, deg) {
+  const a = (((Number(deg) || 0) % 360) + 360) % 360;
+  if (a === 0) return [x, y];
+  if (a === 90) return [-y, x];
+  if (a === 180) return [-x, -y];
+  if (a === 270) return [y, -x];
+  const r = (a * Math.PI) / 180;
+  return [x * Math.cos(r) - y * Math.sin(r), x * Math.sin(r) + y * Math.cos(r)];
+}
+
+/** 外框绕原点旋转后取轴对齐包围盒（非 90° 步进时略偏大，标 approx） */
+function rotateBox(box, deg) {
+  const a = (((Number(deg) || 0) % 360) + 360) % 360;
+  if (a === 0) return { ...box, approx: false };
+  if (a === 180) return { ...box, approx: false };
+  const pts = [
+    [box.x, box.y],
+    [box.x + box.w, box.y],
+    [box.x, box.y + box.h],
+    [box.x + box.w, box.y + box.h],
+  ].map(([x, y]) => rotatePoint(x, y, deg));
+  const xs = pts.map((q) => q[0]);
+  const ys = pts.map((q) => q[1]);
+  const x0 = Math.min(...xs);
+  const y0 = Math.min(...ys);
+  return {
+    x: round(x0, 6),
+    y: round(y0, 6),
+    w: round(Math.max(...xs) - x0, 6),
+    h: round(Math.max(...ys) - y0, 6),
+    approx: a % 90 !== 0,
+  };
+}
+
+/** PAD_NET 的 id 形如 "[\"PAD_NET\",\"<器件id>\",\"<焊盘号>\",\"<焊盘局部id>\"]" */
+function parsePadNetId(id) {
+  if (typeof id !== 'string' || id[0] !== '[') return null;
+  try {
+    const arr = JSON.parse(id);
+    if (!Array.isArray(arr) || arr.length < 4) return null;
+    return { componentId: arr[1], padNumber: String(arr[2]), padId: arr[3] };
+  } catch {
+    return null;
+  }
+}
+
 /** 焊盘外形 -> 轴对齐外框（mm）。旋转按 90° 步进近似，非 0/90 记为 heuristic。 */
 function padBox(p) {
   const def = p.defaultPad || p.specialPad?.[0]?.pad || null;
@@ -55,7 +102,9 @@ function padHole(p) {
 export function buildBoardModel(records) {
   const tracks = [];
   const vias = [];
-  const pads = [];
+  const padDrafts = [];
+  const components = [];
+  const padLinks = [];
   const texts = [];
   const pours = [];
   const outlinePaths = [];
@@ -102,22 +151,26 @@ export function buildBoardModel(records) {
           warnings.push(`焊盘 ${p.num ?? rec.id} 缺少可解析外形，已跳过`);
           break;
         }
-        pads.push({
+        // 坐标此时仍是「器件局部」：真实 EDA 板里 centerX/centerY 相对器件原点，
+        // 必须由后面的 COMPONENT 变换搬到板坐标。见 model 末尾的对位逻辑。
+        padDrafts.push({ rec, p, geo });
+        break;
+      }
+      case RECORD_TYPES.COMPONENT: {
+        components.push({
           id: rec.id,
-          num: p.num ?? '',
-          net: p.netName || '',
+          index: components.length,
           layerId: p.layerId,
-          layer: layerName(p.layerId),
-          through: p.layerId === LAYER.MULTI,
-          plated: p.plated !== false,
-          x: mil2mm(p.centerX),
-          y: mil2mm(p.centerY),
-          box: geo.box,
-          shape: geo.shape,
-          approx: geo.approx,
-          hole: padHole(p),
-          func: p.padType || 'NORMAL',
+          x: mil2mm(p.x),
+          y: mil2mm(p.y),
+          angle: Number(p.angle) || 0,
+          locked: p.locked === true,
         });
+        break;
+      }
+      case RECORD_TYPES.PAD_NET: {
+        const link = parsePadNetId(rec.id);
+        if (link) padLinks.push(link);
         break;
       }
       case RECORD_TYPES.STRING: {
@@ -184,6 +237,80 @@ export function buildBoardModel(records) {
     }
   }
 
+  // ---- 焊盘落位：把「器件局部坐标」搬到板坐标 ----
+  // 真实 EDA 板里 PAD.centerX/centerY 相对器件原点，必须叠加 COMPONENT 的 (x,y,angle)；
+  // PAD_NET 记录给出「焊盘 → 器件」归属，且与 PAD 记录同序（逐器件逐焊盘写入）。
+  // 手写样本既无 COMPONENT 也无 PAD_NET，走原路径，坐标按绝对处理。
+  const componentById = new Map(components.map((c) => [c.id, c]));
+  const usedLinks = new Set();
+  const pads = [];
+
+  for (let i = 0; i < padDrafts.length; i += 1) {
+    const { rec, p, geo } = padDrafts[i];
+    const num = String(p.num ?? '');
+    let link = null;
+
+    if (padLinks[i] && padLinks[i].padId === rec.id && padLinks[i].padNumber === num) {
+      link = padLinks[i];
+      usedLinks.add(i);
+    } else if (padLinks.length) {
+      const alt = padLinks.findIndex(
+        (l, k) => !usedLinks.has(k) && l.padId === rec.id && l.padNumber === num,
+      );
+      if (alt !== -1) {
+        link = padLinks[alt];
+        usedLinks.add(alt);
+      } else {
+        warnings.push(`焊盘 ${num} 找不到所属器件，按绝对坐标处理`);
+      }
+    }
+
+    const comp = link ? componentById.get(link.componentId) : null;
+    const localX = mil2mm(p.centerX);
+    const localY = mil2mm(p.centerY);
+    let x = localX;
+    let y = localY;
+    let box = geo.box;
+    let approx = geo.approx;
+
+    if (comp) {
+      const [rx, ry] = rotatePoint(localX, localY, comp.angle);
+      x = round(comp.x + rx, 6);
+      y = round(comp.y + ry, 6);
+      const rb = rotateBox(geo.box, comp.angle);
+      box = { x: round(comp.x + rb.x, 6), y: round(comp.y + rb.y, 6), w: rb.w, h: rb.h };
+      approx = geo.approx || rb.approx;
+    }
+
+    const pad = {
+      id: rec.id,
+      num,
+      net: p.netName || '',
+      layerId: p.layerId,
+      layer: layerName(p.layerId),
+      through: p.layerId === LAYER.MULTI,
+      plated: p.plated !== false,
+      x,
+      y,
+      box,
+      shape: geo.shape,
+      approx,
+      hole: padHole(p),
+      func: p.padType || 'NORMAL',
+    };
+    if (comp) {
+      pad.componentId = comp.id;
+      pad.componentIndex = comp.index;
+    }
+    pads.push(pad);
+  }
+
+  if (padLinks.length && padLinks.length !== padDrafts.length) {
+    warnings.push(
+      `PAD 与 PAD_NET 记录数不一致（${padDrafts.length} / ${padLinks.length}），已按最大重叠部分对位`,
+    );
+  }
+
   const outlineBox = outlinePaths.length ? boxOfPoints(outlinePaths[0]) : null;
   if (!outlineBox) warnings.push('未读到板框（BOARD 记录），板边相关规则将跳过');
 
@@ -191,6 +318,7 @@ export function buildBoardModel(records) {
     tracks,
     vias,
     pads,
+    components,
     texts,
     pours,
     outline: { paths: outlinePaths, box: outlineBox },
@@ -201,7 +329,7 @@ export function buildBoardModel(records) {
   return model;
 }
 
-function buildStats({ tracks, vias, pads, texts, pours, outline }) {
+function buildStats({ tracks, vias, pads, components, texts, pours, outline }) {
   const minBy = (arr, key) => (arr.length ? round(arr.reduce((a, b) => (b[key] < a[key] ? b : a))[key], 4) : null);
   const xs = [];
   const ys = [];
@@ -224,6 +352,7 @@ function buildStats({ tracks, vias, pads, texts, pours, outline }) {
     trackCount: tracks.length,
     viaCount: vias.length,
     padCount: pads.length,
+    componentCount: components.length,
     textCount: texts.length,
     pourCount: pours.length,
     boardSizeMm: outline.box ? { width: round(outline.box.w, 2), height: round(outline.box.h, 2) } : null,
@@ -243,6 +372,7 @@ export function summarize(model) {
     tracks: s.trackCount,
     vias: s.viaCount,
     pads: s.padCount,
+    components: s.componentCount,
     texts: s.textCount,
     pours: model.pours.length,
     boardSizeMm: s.boardSizeMm,

@@ -160,3 +160,52 @@ test('DFM-W02 线距：跨层不计、同网不计、相交判短路', () => {
   assert.equal(runRules(pair, DEFAULT_PROFILE).findings.length, 0);
   assert.equal(runRules(pair, makeProfile({ copperOz: 2 })).findings.length, 1);
 });
+
+test('焊盘落位：PAD 坐标为器件局部，须叠加 COMPONENT 的位置与角度', () => {
+  const rec = (type, id, payload) =>
+    `{"type":"${type}","ticket":1,"id":${JSON.stringify(id)}}||${JSON.stringify(payload)}|`;
+
+  const padPayload = {
+    groupId: 0,
+    netName: 'VCC',
+    layerId: 1,
+    num: '1',
+    centerX: mil(2),
+    centerY: 0,
+    padAngle: 0,
+    hole: null,
+    defaultPad: { padType: 'RECT', width: mil(1), height: mil(1) },
+    specialPad: [],
+    padType: 'NORMAL',
+    plated: true,
+  };
+
+  const build = (angle) => {
+    const src = [
+      rec('COMPONENT', 'compA', { layerId: 1, x: mil(20), y: mil(10), angle }),
+      rec('PAD', 'p1', padPayload),
+      rec('PAD_NET', JSON.stringify(['PAD_NET', 'compA', '1', 'p1']), { padNet: 'VCC' }),
+    ].join('\n');
+    return buildBoardModel(readRecords(src));
+  };
+
+  // angle 0：局部 (+2, 0) → 板坐标 (22, 10)
+  const m0 = build(0);
+  assert.equal(m0.stats.componentCount, 1);
+  assert.ok(Math.abs(m0.pads[0].x - 22) < 1e-6, `x=${m0.pads[0].x}`);
+  assert.ok(Math.abs(m0.pads[0].y - 10) < 1e-6);
+  assert.equal(m0.pads[0].componentId, 'compA');
+
+  // angle 90：局部 (+2, 0) 绕器件原点逆时针 → 板坐标 (20, 12)
+  const m90 = build(90);
+  assert.ok(Math.abs(m90.pads[0].x - 20) < 1e-6, `x=${m90.pads[0].x}`);
+  assert.ok(Math.abs(m90.pads[0].y - 12) < 1e-6, `y=${m90.pads[0].y}`);
+
+  // 无 COMPONENT / PAD_NET 的手写样本：坐标按绝对处理，不能被平移
+  const legacy = buildBoardModel(
+    readRecords(rec('PAD', 'p9', { ...padPayload, centerX: mil(5), centerY: mil(3) })),
+  );
+  assert.ok(Math.abs(legacy.pads[0].x - 5) < 1e-6);
+  assert.equal(legacy.pads[0].componentId, undefined);
+  assert.equal(legacy.stats.componentCount, 0);
+});
