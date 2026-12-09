@@ -242,7 +242,7 @@ eda-dfm-guard/
 ├── src/
 │   ├── core/report.mjs    报告组装（CLI / MCP 共用，输出结构唯一）
 │   ├── reader/            epcb2 解析 · 单位换算 · 几何 · 中间模型 · 工程装载
-│   ├── rules/             7 条 DFM 规则 + 工艺档位
+│   ├── rules/             8 条 DFM 规则 + 工艺档位
 │   ├── report/markdown.mjs  Markdown 渲染
 │   ├── mcp/server.mjs     MCP server（stdio，JSON-RPC，4 个工具）
 │   ├── verify/            外部验证钩子：facts（独立重算）/ claims / gate / report
