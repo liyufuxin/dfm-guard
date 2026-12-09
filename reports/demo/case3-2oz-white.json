@@ -1,0 +1,137 @@
+{
+  "schemaVersion": "1.1",
+  "tool": {
+    "name": "dfm-guard",
+    "version": "0.2.0"
+  },
+  "project": {
+    "dir": "cases/case2-violations",
+    "name": "case2-violations",
+    "pcb": "PCB1",
+    "pcbFile": "cases\\case2-violations\\pcb\\PCB1.epcb2",
+    "pcbCount": 1,
+    "byteLength": 7532
+  },
+  "process": {
+    "profile": "2oz-white",
+    "copperOz": 2,
+    "solderMask": "white",
+    "maskBridgeMin": 0.2,
+    "minTrackWidth": 0.127
+  },
+  "summary": {
+    "P0": 4,
+    "P1": 0,
+    "P2": 0,
+    "total": 4,
+    "verdict": "FAIL"
+  },
+  "findings": [
+    {
+      "ruleId": "DFM-R01",
+      "severity": "P0",
+      "evidence": "spec",
+      "layer": "TOP",
+      "location": {
+        "x": 48.34,
+        "y": 20,
+        "unit": "mm"
+      },
+      "measured": {
+        "value": 0.18,
+        "unit": "mm"
+      },
+      "threshold": {
+        "min": 0.2,
+        "unit": "mm",
+        "profile": "2oz-white"
+      },
+      "message": "焊盘 5(SIG) 与 6(GND) 间距 0.18mm，低于 white 油 / 2oz 的阻焊桥下限 0.2mm",
+      "suggestion": "拉开焊盘或缩小焊盘；也可改回 1oz + 绿油，或申请阻焊桥加严工艺",
+      "ref": "https://www.jlc.com/portal/appointCapability.html",
+      "meta": {
+        "pads": [
+          "5",
+          "6"
+        ],
+        "nets": [
+          "SIG",
+          "GND"
+        ]
+      }
+    },
+    {
+      "ruleId": "DFM-S01",
+      "severity": "P0",
+      "evidence": "heuristic",
+      "layer": "TOP_SILK",
+      "location": {
+        "x": 13.205,
+        "y": 20,
+        "unit": "mm"
+      },
+      "measured": {
+        "value": 0,
+        "unit": "mm"
+      },
+      "threshold": {
+        "min": 0.15,
+        "unit": "mm",
+        "profile": "2oz-white"
+      },
+      "message": "丝印「TP1」压住焊盘 1，开窗处丝印会被擦除或残留成白斑",
+      "suggestion": "把丝印移出焊盘 0.15mm 以上；位号优先放到器件外侧",
+      "ref": "https://www.jlc.com/portal/appointCapability.html",
+      "meta": {
+        "pad": "1",
+        "text": "TP1"
+      }
+    },
+    {
+      "ruleId": "DFM-V02",
+      "severity": "P0",
+      "evidence": "spec",
+      "layer": "VIA",
+      "location": {
+        "x": 44,
+        "y": 30,
+        "unit": "mm"
+      },
+      "measured": {
+        "value": 0.02,
+        "unit": "mm"
+      },
+      "threshold": {
+        "min": 0.05,
+        "unit": "mm",
+        "profile": "2oz-white"
+      },
+      "message": "过孔环宽仅 0.02mm（外径 0.34 / 内径 0.3），钻孔对位一偏就破环",
+      "suggestion": "外径至少放大到 0.4mm",
+      "ref": "http://jlc.com/portal/q6i48279.html"
+    },
+    {
+      "ruleId": "DFM-W01",
+      "severity": "P0",
+      "evidence": "spec",
+      "layer": "TOP",
+      "location": {
+        "x": 44,
+        "y": 26,
+        "unit": "mm"
+      },
+      "measured": {
+        "value": 0.076,
+        "unit": "mm"
+      },
+      "threshold": {
+        "min": 0.127,
+        "unit": "mm",
+        "profile": "2oz-white"
+      },
+      "message": "走线宽度 0.076mm 低于 2oz-white 档下限 0.127mm",
+      "suggestion": "该段加宽至 0.127mm 以上（推荐 0.15mm），或改走内层",
+      "ref": "https://www.jlc.com/portal/vtechnology.html"
+    }
+  ]
+}

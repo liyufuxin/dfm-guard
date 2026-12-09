@@ -83,11 +83,17 @@ node src/cli/index.mjs check cases/case2-violations --format md --copper 2 --sol
 # 作为 MCP server 启动，供任意 Agent 调用
 node src/cli/index.mjs mcp
 
+# 一键复现：重建案例 → 跑三场景 → 报告落到 reports/demo/
+node tools/demo.mjs
+
 # 重新生成案例工程 / 跑全部断言
 node tools/gen-cases.mjs && node --test test/*.test.mjs
 ```
 
 退出码：`0` 无 P0 / `1` 有 P0 / `2` 用法或读取错误。
+
+`node tools/demo.mjs` 会写出 `reports/demo/SUMMARY.md` 与三份单场景报告（`.md` 人读 / `.json` 机读），
+是给评审的最短复现路径：一条命令、零依赖、不联网。
 
 ## 作为 MCP 工具接入 Agent
 
@@ -175,8 +181,11 @@ eda-dfm-guard/
 │   ├── 02_实现步骤.md
 │   ├── 03_工具与接口.md
 │   ├── 04_模型兼容性矩阵.md
+│   ├── 05_工艺依据.md        阈值溯源表、档位定义、heuristic 说明
 │   ├── 06_CLI实测笔记.md
-│   └── 07_源格式与单位.md    .epcb2 记录结构、字段、单位陷阱
+│   ├── 07_源格式与单位.md    .epcb2 记录结构、字段、单位陷阱
+│   ├── 08_视频脚本.md        逐镜头脚本 + 简介文案
+│   └── 09_社区帖与推广.md    主帖正文、回帖策略、发布节奏
 ├── src/
 │   ├── core/report.mjs    报告组装（CLI / MCP 共用，输出结构唯一）
 │   ├── reader/            epcb2 解析 · 单位换算 · 几何 · 中间模型 · 工程装载
@@ -185,8 +194,10 @@ eda-dfm-guard/
 │   ├── mcp/server.mjs     MCP server（stdio，JSON-RPC）
 │   └── cli/               dump / check / mcp
 ├── tools/gen-cases.mjs    纯文本生成案例工程（不依赖 EDA）
+├── tools/demo.mjs         一键复现（生成案例 → 三场景 → 报告）
 ├── cases/                 三个可运行案例 + expected 快照
-└── test/                  19 条单测（数据层 / 规则 / 案例 / MCP）
+├── reports/demo/          演示输出（SUMMARY.md + 三份报告）
+└── test/                  25 条单测（数据层 / 规则 / 案例 / MCP / AI 层）
 ```
 
 ## 参赛声明
