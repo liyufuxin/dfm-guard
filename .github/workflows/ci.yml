@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [18, 20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      # 零运行时依赖，仍然跑一次安装以便将来引入依赖时不漏
+      - run: npm install --no-audit --no-fund
+
+      # 1. 数据层 + 规则 + MCP 的单测
+      - name: Unit tests
+        run: npm test
+
+      # 2. 案例工程可重新生成，且生成结果与仓库内一致（防止手工改案例不留痕）
+      - name: Fixtures are reproducible
+        run: |
+          node tools/gen-cases.mjs
+          git diff --exit-code cases/
+
+      # 3. 三个案例的快照与预期一致
+      - name: Case snapshots
+        run: |
+          node src/cli/index.mjs check cases/case1-clean --json > /tmp/c1.json
+          node src/cli/index.mjs check cases/case2-violations --json > /tmp/c2.json
+          node src/cli/index.mjs check cases/case2-violations --copper 2 --solder-mask white --json > /tmp/c3.json
+          diff /tmp/c1.json cases/expected/case1-clean.json
+          diff /tmp/c2.json cases/expected/case2-violations.json
+          diff /tmp/c3.json cases/expected/case3-2oz-white.json
+
+      # 4. MCP server 冒烟：initialize + tools/list + 一次真实调用
+      - name: MCP smoke test
+        run: |
+          printf '%s\n' \
+            '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05"}}' \
+            '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \
+            '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"dfm_check","arguments":{"project":"cases/case2-violations"}}}' \
+            | node src/cli/index.mjs mcp > /tmp/mcp.out
+          grep -q '"name":"dfm-guard"' /tmp/mcp.out
+          grep -q 'DFM-W01' /tmp/mcp.out

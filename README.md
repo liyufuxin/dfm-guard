@@ -114,6 +114,24 @@ node tools/gen-cases.mjs && node --test test/*.test.mjs
 
 工具错误以 `isError: true` 返回，不会让 Agent 侧崩溃；未知方法/工具返回标准 JSON-RPC 错误码。
 
+## AI 解读层（多厂商）
+
+规则引擎给出的是事实，AI 层负责把它变成"人话整改清单"。**模型不许碰数据**：报告由规则生成，
+模型只做排序、解释、给改法，系统提示里明确禁止新增报告里没有的违规——否则幻觉会被当成工具结论。
+
+```bash
+# 默认 DeepSeek，也可换 minimax / moonshot / zhipu / siliconflow / openai
+export DEEPSEEK_API_KEY=sk-...
+node src/cli/index.mjs check cases/case2-violations --ai deepseek
+
+# 指定模型
+node src/cli/index.mjs check cases/case2-violations --ai siliconflow --ai-model Qwen/Qwen2.5-72B-Instruct
+```
+
+- 只走 OpenAI 兼容的 `/chat/completions`，换厂商 = 换 `baseUrl` + `model` + `key`
+- **没有 key 时明确报错并给出设置方法，不会伪造 AI 输出**——报告本身已是完整结论
+- 厂商注册表与实测记录见 `src/ai/interpret.mjs`、[`docs/04_模型兼容性矩阵.md`](docs/04_模型兼容性矩阵.md)
+
 ## 可运行测试案例
 
 三个案例都自带工程文件与预期快照，评委无需打板即可复现。详细说明见 [`cases/README.md`](cases/README.md)，快照见 `cases/expected/`。

@@ -12,6 +12,7 @@ import { summarize } from '../reader/model.mjs';
 import { buildReport } from '../core/report.mjs';
 import { renderMarkdown } from '../report/markdown.mjs';
 import { startStdio } from '../mcp/server.mjs';
+import { interpret } from '../ai/interpret.mjs';
 
 const argv = process.argv.slice(2);
 const cmd = argv[0];
@@ -45,8 +46,7 @@ if (cmd === 'mcp') {
   run();
 }
 
-function run() {
-  if (!cmd || !target) {
+function run() {  if (!cmd || !target) {
     die(
       '用法：dfm-guard dump|check <工程目录或.eprj3文件> [--json] [--format md] [--copper 2] [--solder-mask white]\n      dfm-guard mcp'
     );
@@ -101,8 +101,25 @@ function run() {
       if (!report.findings.length) console.log('  未发现该工艺档位下的可制造性风险。\n');
       else console.log('');
     }
+    if (flags.ai) {
+      runAi(report, flags).then(() => process.exit(report.summary.P0 > 0 ? 1 : 0));
+      return;
+    }
     process.exit(report.summary.P0 > 0 ? 1 : 0);
   }
 
   die(`未知命令：${cmd}`);
+}
+
+/** AI 解读：把报告交给指定厂商，失败不改变退出码（报告本身已是完整结论） */
+async function runAi(report, flags) {
+  const provider = flags.ai === true ? 'deepseek' : flags.ai;
+  console.log(`\n  ── AI 解读（${provider}）${flags['ai-model'] ? ` · ${flags['ai-model']}` : ''}\n`);
+  try {
+    const out = await interpret(report, { provider, model: flags['ai-model'] });
+    console.log(out.text);
+    console.log('');
+  } catch (e) {
+    console.error(`  [AI 解读失败] ${e.message}\n`);
+  }
 }
