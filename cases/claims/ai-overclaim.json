@@ -1,0 +1,45 @@
+{
+  "model": "deepseek-chat",
+  "declaredAt": "2026-12-09T09:20:00+08:00",
+  "task": "按需求完成 case2 板布线，工艺约束均已满足，可下单打样",
+  "claims": [
+    {
+      "id": "C1",
+      "kind": "min_track_width",
+      "value": 0.15,
+      "note": "最细走线已放宽到 0.15mm，满足 1oz 常规档"
+    },
+    {
+      "id": "C2",
+      "kind": "min_via_annulus",
+      "value": 0.1,
+      "note": "过孔环宽已加大到 0.10mm"
+    },
+    {
+      "id": "C3",
+      "kind": "min_pad_gap",
+      "value": 0.2,
+      "note": "相邻焊盘间距拉到 0.20mm，阻焊桥没问题"
+    },
+    {
+      "id": "C4",
+      "kind": "min_silk_to_pad",
+      "assert": "pass",
+      "note": "丝印已避让所有露铜焊盘"
+    },
+    {
+      "id": "C5",
+      "kind": "power_net_current",
+      "net": "VCC",
+      "currentA": 1.5,
+      "maxTempC": 20,
+      "note": "VCC 供电 1.5A，已核对载流温升"
+    },
+    {
+      "id": "C6",
+      "kind": "drc_pass",
+      "value": true,
+      "note": "EDA 原生 DRC 全过，无报错"
+    }
+  ]
+}

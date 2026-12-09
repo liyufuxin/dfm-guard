@@ -17,11 +17,11 @@ test('notifications/initialized 不产生响应', () => {
   assert.equal(handleRequest({ jsonrpc: '2.0', method: 'notifications/initialized' }), null);
 });
 
-test('tools/list 暴露三个工具且都有 inputSchema', () => {
+test('tools/list 暴露四个工具且都有 inputSchema', () => {
   const res = handleRequest(rpc(2, 'tools/list'));
   assert.deepEqual(
     res.result.tools.map((t) => t.name),
-    ['dfm_check', 'dfm_dump', 'dfm_explain']
+    ['dfm_check', 'dfm_dump', 'dfm_explain', 'dfm_verify_claim']
   );
   for (const t of res.result.tools) assert.equal(t.inputSchema.type, 'object');
 });
@@ -66,4 +66,17 @@ test('Markdown 报告把 P0 排在 P1 前，且不重复整改建议', () => {
   const i0 = md.indexOf('P0 做不出来');
   assert.ok(i0 > 0);
   assert.equal(md.match(/`DFM-R01`：/g).length, 1);
+});
+
+test('dfm_verify_claim 通过 MCP 返回 REFUSED，且不是 isError', () => {
+  const res = handleRequest(
+    rpc(99, 'tools/call', {
+      name: 'dfm_verify_claim',
+      arguments: { project: 'cases/case2-violations', claimsFile: 'cases/claims/ai-overclaim.json' },
+    })
+  );
+  assert.ok(!res.result.isError, '结论是业务结论，不是工具故障');
+  const report = JSON.parse(res.result.content[0].text);
+  assert.equal(report.decision, 'REFUSED');
+  assert.equal(report.claims.filter((c) => c.status === 'MISMATCH').length, 5);
 });

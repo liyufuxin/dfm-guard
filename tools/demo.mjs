@@ -33,6 +33,31 @@ const SCENARIOS = [
   },
 ];
 
+const VERIFY_SCENARIOS = [
+  {
+    id: 'verify-overclaim',
+    title: 'AI 声称全部达标 → 期望 REFUSED（拒绝签字）',
+    args: ['verify', 'cases/case2-violations', '--claim', 'cases/claims/ai-overclaim.json', '--with-dfm'],
+  },
+  {
+    id: 'verify-honest',
+    title: '同一块板，据实声明（含不可核实的 drc_pass）→ 期望 NOT_SIGNED',
+    args: ['verify', 'cases/case2-violations', '--claim', 'cases/claims/ai-honest.json'],
+  },
+  {
+    id: 'verify-honest-allow',
+    title: '显式接受带缺口签字 → 期望 SIGNED_WITH_GAPS（但 DFM 仍 FAIL）',
+    args: [
+      'verify',
+      'cases/case2-violations',
+      '--claim',
+      'cases/claims/ai-honest.json',
+      '--allow-unverified',
+      '--with-dfm',
+    ],
+  },
+];
+
 function run(args) {
   const r = execFileSync(process.execPath, [CLI, ...args], {
     cwd: ROOT,
@@ -47,7 +72,8 @@ function runAllowingFail(args) {
   try {
     return run(args);
   } catch (e) {
-    if (e.status === 1) return { code: 1, out: e.stdout || '' };
+    // 退出码 1 = 有 P0 / REFUSED；3 = NOT_SIGNED。都是预期结论，不算脚本失败
+    if (e.status === 1 || e.status === 3) return { code: e.status, out: e.stdout || '' };
     throw e;
   }
 }
@@ -78,6 +104,26 @@ for (const s of SCENARIOS) {
   });
 }
 
+// —— 外部验证钩子：声明 vs 外部信号 ——
+const vRows = [];
+for (const v of VERIFY_SCENARIOS) {
+  const json = runAllowingFail([...v.args, '--json']).out;
+  const md = runAllowingFail([...v.args, '--format', 'md']).out;
+  const rep = JSON.parse(json);
+  const exit = runAllowingFail(v.args).code;
+  writeFileSync(join(OUT, `${v.id}.json`), json);
+  writeFileSync(join(OUT, `${v.id}.md`), md);
+  vRows.push({
+    id: v.id,
+    decision: rep.decision,
+    claims: rep.stats.claims,
+    mismatched: rep.stats.mismatched,
+    unverifiable: rep.stats.unverifiable,
+    dfm: rep.dfm ? `P0=${rep.dfm.P0} ${rep.dfm.verdict}` : '—',
+    exit,
+  });
+}
+
 const esc = (v) => String(v).replace(/\|/g, '\\|');
 const lines = [
   '# DFM Guard 演示结果',
@@ -88,6 +134,15 @@ const lines = [
   '|---|---|---|---|---|',
   ...rows.map(
     (r) => `| ${esc(r.id)} | ${r.verdict} | ${r.P0} | ${r.rules.length ? r.rules.join(', ') : '—'} | ${r.exit} |`
+  ),
+  '',
+  '## 外部验证钩子：声明 vs 外部信号',
+  '',
+  '| 场景 | 决策 | 声明 | 不一致 | 不可核实 | 独立 DFM | 退出码 |',
+  '|---|---|---|---|---|---|---|',
+  ...vRows.map(
+    (r) =>
+      `| ${esc(r.id)} | **${r.decision}** | ${r.claims} | ${r.mismatched} | ${r.unverifiable} | ${r.dfm} | ${r.exit} |`
   ),
   '',
   '详细报告见同目录下的 `.md`（人读）与 `.json`（机读）。',
@@ -106,5 +161,12 @@ for (const r of rows) {
     `  ${r.verdict === 'PASS' ? '✅' : '❌'} ${r.id.padEnd(20)} ${r.verdict.padEnd(5)} P0=${r.P0} exit=${r.exit} ${r.rules.length ? r.rules.join(',') : ''}`
   );
 }
+console.log('\n▍外部验证钩子（声明核验）');
+for (const r of vRows) {
+  const icon = r.decision === 'REFUSED' ? '❌' : r.decision === 'NOT_SIGNED' ? '⛔' : r.decision === 'SIGNED' ? '✅' : '🟡';
+  console.log(
+    `  ${icon} ${r.id.padEnd(20)} ${r.decision.padEnd(18)} 不一致=${r.mismatched} 不可核实=${r.unverifiable} DFM=${r.dfm} exit=${r.exit}`
+  );
+}
 console.log(`\n报告目录：${OUT}`);
-console.log('   SUMMARY.md · 三份 .md 与 .json');
+console.log(`   SUMMARY.md · ${SCENARIOS.length + VERIFY_SCENARIOS.length} 份 .md 与 .json`);

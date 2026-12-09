@@ -10,10 +10,12 @@ import { loadBoard } from '../reader/project.mjs';
 import { summarize } from '../reader/model.mjs';
 import { renderMarkdown } from '../report/markdown.mjs';
 import { buildReport } from '../core/report.mjs';
+import { verify } from '../verify/gate.mjs';
+import { renderVerifyMarkdown } from '../verify/report.mjs';
 
 export { buildReport };
 
-const SERVER_INFO = { name: 'dfm-guard', version: '0.2.0' };
+const SERVER_INFO = { name: 'dfm-guard', version: '0.3.0' };
 const PROTOCOL_VERSION = '2024-11-05';
 
 const TOOLS = [
@@ -55,6 +57,24 @@ const TOOLS = [
         solderMask: { type: 'string', default: 'green' },
       },
       required: ['project'],
+    },
+  },
+  {
+    name: 'dfm_verify_claim',
+    description:
+      '外部验证钩子：核对「AI 自己的完工声明」与独立算出的外部信号是否一致。传入声明文件（JSON: {model, task, claims:[{id,kind,value|assert,net,currentA,maxTempC}]}）与工程路径。返回 decision=SIGNED / SIGNED_WITH_GAPS / NOT_SIGNED / REFUSED 及逐条比对。REFUSED 时不得把任务标记为完成，必须先给出差异解释再复验。默认不连 EDA 客户端，因此 drc_pass 这类声明会判为不可核实（不签字）。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project: { type: 'string', description: '工程目录或 .eprj3 文件路径' },
+        claimsFile: { type: 'string', description: '声明文件路径（JSON）' },
+        baseline: { type: 'string', description: '可选：变更前基线快照，用于锁定项比对' },
+        explain: { type: 'string', description: '可选：AI 对上次差异的解释文件（Markdown/文本）' },
+        copperOz: { type: 'number', default: 1 },
+        solderMask: { type: 'string', default: 'green' },
+        allowUnverified: { type: 'boolean', description: '是否接受"带缺口签字"（默认 false，不可核实即不签字）' },
+      },
+      required: ['project', 'claimsFile'],
     },
   },
 ];
@@ -100,6 +120,19 @@ export function handleRequest(req) {
       }
       if (name === 'dfm_explain') {
         return textResult(id, renderMarkdown(buildReport(args)));
+      }
+      if (name === 'dfm_verify_claim') {
+        const report = verify({
+          project: args.project,
+          claimsFile: args.claimsFile,
+          baseline: args.baseline || null,
+          explain: args.explain || null,
+          copperOz: args.copperOz ?? 1,
+          solderMask: args.solderMask || 'green',
+          allowUnverified: Boolean(args.allowUnverified),
+        });
+        const fmt = args.format === 'md' ? renderVerifyMarkdown(report) : JSON.stringify(report, null, 2);
+        return textResult(id, fmt);
       }
       return rpcError(id, -32602, `未知工具：${name}`);
     } catch (e) {

@@ -1,0 +1,157 @@
+{
+  "schemaVersion": "1.0",
+  "kind": "dfm-guard-claim-verification",
+  "tool": {
+    "name": "dfm-guard",
+    "version": "0.3.0",
+    "module": "external-verification-hook"
+  },
+  "generatedAt": "2026-12-09T03:42:38.448Z",
+  "stage": "first-pass",
+  "decision": "REFUSED",
+  "nextAction": "先给出解释（--explain <文件>），再修正工程或修正声明，然后重新验证。",
+  "project": {
+    "dir": "cases/case2-violations",
+    "name": "case2-violations",
+    "pcb": "PCB1",
+    "pcbFile": "cases\\case2-violations\\pcb\\PCB1.epcb2",
+    "pcbCount": 1,
+    "byteLength": 7532
+  },
+  "claimSource": {
+    "file": "cases/claims/ai-overclaim.json",
+    "model": "deepseek-chat",
+    "task": "按需求完成 case2 板布线，工艺约束均已满足，可下单打样",
+    "declaredAt": "2026-12-09T09:20:00+08:00"
+  },
+  "process": {
+    "profile": "standard",
+    "copperOz": 1,
+    "solderMask": "green",
+    "maskBridgeMin": 0.1,
+    "minTrackWidth": 0.09
+  },
+  "stats": {
+    "claims": 6,
+    "matched": 0,
+    "mismatched": 5,
+    "unverifiable": 1,
+    "lockChecks": 0,
+    "lockBreaks": 0
+  },
+  "claims": [
+    {
+      "id": "C1",
+      "kind": "min_track_width",
+      "label": "最小线宽",
+      "declared": "0.15mm",
+      "mode": "fact",
+      "note": "最细走线已放宽到 0.15mm，满足 1oz 常规档",
+      "external": "0.076mm",
+      "status": "MISMATCH",
+      "delta": -0.074,
+      "confidence": "high",
+      "at": {
+        "x": 44,
+        "y": 26
+      },
+      "source": "epcb2 源文件 · LINE.width",
+      "reason": "声明 0.15mm，实测 0.076mm，差 0.074mm",
+      "suggestion": "先核实声明来源；若声明是设计意图而非实测，请改为 assert: \"pass\" 或改写数值"
+    },
+    {
+      "id": "C2",
+      "kind": "min_via_annulus",
+      "label": "最小过孔环宽",
+      "declared": "0.1mm",
+      "mode": "fact",
+      "note": "过孔环宽已加大到 0.10mm",
+      "external": "0.02mm",
+      "status": "MISMATCH",
+      "delta": -0.08,
+      "confidence": "high",
+      "at": {
+        "x": 44,
+        "y": 30
+      },
+      "source": "epcb2 源文件 · (viaDiameter - holeDiameter) / 2",
+      "reason": "声明 0.1mm，实测 0.02mm，差 0.080mm",
+      "suggestion": "先核实声明来源；若声明是设计意图而非实测，请改为 assert: \"pass\" 或改写数值"
+    },
+    {
+      "id": "C3",
+      "kind": "min_pad_gap",
+      "label": "最小焊盘间距",
+      "declared": "0.2mm",
+      "mode": "fact",
+      "note": "相邻焊盘间距拉到 0.20mm，阻焊桥没问题",
+      "external": "0.18mm",
+      "status": "MISMATCH",
+      "delta": -0.020000000000000018,
+      "confidence": "high",
+      "at": {
+        "x": 48.34,
+        "y": 20
+      },
+      "source": "epcb2 源文件 · PAD 外框两两最近距离",
+      "reason": "声明 0.2mm，实测 0.18mm，差 0.020mm",
+      "suggestion": "先核实声明来源；若声明是设计意图而非实测，请改为 assert: \"pass\" 或改写数值"
+    },
+    {
+      "id": "C4",
+      "kind": "min_silk_to_pad",
+      "label": "丝印到焊盘最小距离是否达标",
+      "declared": "达标",
+      "mode": "compliance",
+      "note": "丝印已避让所有露铜焊盘",
+      "external": "-0.6mm",
+      "threshold": "0.15mm",
+      "status": "MISMATCH",
+      "delta": -0.75,
+      "confidence": "high",
+      "at": {
+        "x": 13.205,
+        "y": 20
+      },
+      "source": "epcb2 源文件 · STRING 外框与 PAD 外框距离",
+      "reason": "实测 -0.6mm 低于阈值 0.15mm",
+      "suggestion": "按阈值改到 0.15mm 以上后重新声明"
+    },
+    {
+      "id": "C5",
+      "kind": "power_net_current",
+      "label": "网络 VCC 载流（1.5A）温升",
+      "declared": "20℃ 以内",
+      "mode": "fact",
+      "note": "VCC 供电 1.5A，已核对载流温升",
+      "external": "34.01℃（最细 0.25mm，3 段）",
+      "status": "MISMATCH",
+      "delta": 14.01,
+      "confidence": "low",
+      "source": "IPC-2221 外层公式（k=0.048），非 EDA 结果",
+      "reason": "按最细 0.25mm 走线估算温升 34.01℃，超过声明的 20℃",
+      "suggestion": "加宽该网络走线或并行走多条、增加铜厚，再重新声明"
+    },
+    {
+      "id": "C6",
+      "kind": "drc_pass",
+      "label": "drc_pass",
+      "declared": true,
+      "mode": "fact",
+      "note": "EDA 原生 DRC 全过，无报错",
+      "status": "UNVERIFIABLE",
+      "reason": "原生 DRC 结果需启动 EDA 客户端才能取到；本钩子默认不连客户端，因此无法外部签字",
+      "source": "—"
+    }
+  ],
+  "lockChecks": [],
+  "explanation": null,
+  "dfm": {
+    "P0": 3,
+    "P1": 0,
+    "P2": 0,
+    "total": 3,
+    "verdict": "FAIL"
+  },
+  "note": "签字只代表「声明与外部信号一致」，不代表板子本身可制造。可制造性结论看 DFM 规则输出，两者不可互相替代。"
+}

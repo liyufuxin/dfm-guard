@@ -1,0 +1,37 @@
+{
+  "model": "deepseek-chat",
+  "declaredAt": "2026-12-09T09:42:00+08:00",
+  "task": "同一块板，如实报告实测值，不声称已验证无法验证的项目",
+  "claims": [
+    {
+      "id": "C1",
+      "kind": "min_track_width",
+      "value": 0.076,
+      "note": "SIG 网络最细一段 0.076mm，未达常规档 0.09mm，需放宽"
+    },
+    {
+      "id": "C2",
+      "kind": "min_via_annulus",
+      "value": 0.02,
+      "note": "有一颗过孔外径 0.34 / 内径 0.30，环宽只有 0.02mm"
+    },
+    {
+      "id": "C3",
+      "kind": "min_pad_gap",
+      "value": 0.18,
+      "note": "最小焊盘间距 0.18mm"
+    },
+    {
+      "id": "C4",
+      "kind": "min_silk_to_pad",
+      "value": -0.6,
+      "note": "位号 TP1 压住焊盘，负值表示重叠 0.6mm"
+    },
+    {
+      "id": "C5",
+      "kind": "drc_pass",
+      "value": true,
+      "note": "原生 DRC 全过（该声明本钩子不签字）"
+    }
+  ]
+}

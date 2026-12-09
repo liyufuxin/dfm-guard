@@ -13,7 +13,7 @@ export function buildReport({ project, copperOz = 1, solderMask = 'green' }) {
   const result = runRules(loaded.model, profile);
   return {
     schemaVersion: SCHEMA_VERSION,
-    tool: { name: 'dfm-guard', version: '0.2.0' },
+    tool: { name: 'dfm-guard', version: '0.3.0' },
     project: loaded.project,
     process: {
       profile: profile.name,

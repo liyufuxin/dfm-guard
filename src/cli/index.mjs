@@ -1,18 +1,24 @@
 #!/usr/bin/env node
 /**
  * dfm-guard CLI
- *   dump  <项目路径>                     打印板级模型摘要（数据层自检）
- *   check <项目路径> [选项]              跑 DFM 规则，P0 => 退出码 1
- *   mcp                                 以 MCP server（stdio）启动，供任意 Agent 调用
+ *   dump     <项目路径>                  打印板级模型摘要（数据层自检）
+ *   check    <项目路径> [选项]           跑 DFM 规则，P0 => 退出码 1
+ *   baseline <项目路径> [--out f]        生成锁定项基线快照
+ *   verify   <项目路径> --claim f        外部验证钩子：核对 AI 声明，不一致则拒绝签字
+ *   mcp                                  以 MCP server（stdio）启动，供任意 Agent 调用
  *
- * check 选项：--json  --format md  --copper 1|2  --solder-mask green|white|black|blue|red
+ * check  选项：--json  --format md  --copper 1|2  --solder-mask green|white|black|blue|red
+ * verify 选项：--claim f  --baseline f  --explain f  --allow-unverified  --with-dfm  --json  --format md
  */
+import { writeFileSync } from 'node:fs';
 import { loadBoard } from '../reader/project.mjs';
 import { summarize } from '../reader/model.mjs';
 import { buildReport } from '../core/report.mjs';
 import { renderMarkdown } from '../report/markdown.mjs';
 import { startStdio } from '../mcp/server.mjs';
 import { interpret } from '../ai/interpret.mjs';
+import { verify, buildBaseline } from '../verify/gate.mjs';
+import { renderVerifyMarkdown } from '../verify/report.mjs';
 
 const argv = process.argv.slice(2);
 const cmd = argv[0];
@@ -48,11 +54,85 @@ if (cmd === 'mcp') {
 
 function run() {  if (!cmd || !target) {
     die(
-      '用法：dfm-guard dump|check <工程目录或.eprj3文件> [--json] [--format md] [--copper 2] [--solder-mask white]\n      dfm-guard mcp'
+      '用法：\n' +
+        '  dfm-guard dump|check <工程目录或.eprj3文件> [--json] [--format md] [--copper 2] [--solder-mask white]\n' +
+        '  dfm-guard baseline <工程> [--out 快照.json]\n' +
+        '  dfm-guard verify <工程> --claim 声明.json [--baseline 快照.json] [--explain 解释.md] [--with-dfm]\n' +
+        '  dfm-guard mcp'
     );
   }
 
   const flags = parseFlags(argv.slice(2));
+
+  if (cmd === 'baseline') {
+    let snap;
+    try {
+      snap = buildBaseline(target, {
+        copperOz: flags.copper ? Number(flags.copper) : 1,
+        solderMask: flags['solder-mask'] || 'green',
+      });
+    } catch (e) {
+      die(e.message);
+    }
+    const text = JSON.stringify(snap, null, 2);
+    if (flags.out) {
+      writeFileSync(flags.out, `${text}\n`);
+      console.log(`基线已写入 ${flags.out}（锁定项 ${Object.keys(snap.locked).length} 个）`);
+    } else console.log(text);
+    process.exit(0);
+  }
+
+  if (cmd === 'verify') {
+    if (!flags.claim) die('verify 需要 --claim <声明文件.json>');
+    let report;
+    try {
+      report = verify({
+        project: target,
+        claimsFile: flags.claim,
+        baseline: flags.baseline || null,
+        explain: flags.explain || null,
+        copperOz: flags.copper ? Number(flags.copper) : 1,
+        solderMask: flags['solder-mask'] || 'green',
+        allowUnverified: Boolean(flags['allow-unverified']),
+        withDfm: Boolean(flags['with-dfm']),
+      });
+    } catch (e) {
+      die(`${e.code === 'CLAIM_FILE' ? '声明文件不可用：' : ''}${e.message}`);
+    }
+
+    if (flags.json) {
+      console.log(JSON.stringify(report, null, 2));
+    } else if (flags.format === 'md' || flags.md) {
+      console.log(renderVerifyMarkdown(report));
+    } else {
+      const s = report.stats;
+      console.log(`\n  外部验证钩子 · ${report.project?.name || ''} / ${report.project?.pcb || ''}`);
+      console.log(`  声明来源 ${report.claimSource.model}${report.claimSource.task ? ` · ${report.claimSource.task}` : ''}`);
+      console.log(`  声明 ${s.claims} 条：一致 ${s.matched} · 不一致 ${s.mismatched} · 不可核实 ${s.unverifiable}`);
+      const badge = {
+        SIGNED: '✅ SIGNED',
+        SIGNED_WITH_GAPS: '🟡 SIGNED_WITH_GAPS',
+        NOT_SIGNED: '⛔ NOT_SIGNED',
+        REFUSED: '❌ REFUSED',
+      }[report.decision];
+      console.log(`  决策 ${badge}\n`);
+      for (const k of report.claims) {
+        const mark = { MATCH: '一致 ', MISMATCH: '不一致', UNVERIFIABLE: '不可核实' }[k.status] || k.status;
+        console.log(`  [${mark}] ${k.id} ${k.label}：声明 ${k.declared ?? '—'} / 实测 ${k.external ?? '—'}`);
+        if (k.reason) console.log(`           ${k.reason}`);
+      }
+      for (const l of report.lockChecks) {
+        if (l.status === 'MISMATCH') console.log(`  [锁定项变动] ${l.key}：${l.before} → ${l.after}`);
+      }
+      if (report.dfm) {
+        console.log(`\n  交叉参考 · 独立 DFM：P0=${report.dfm.P0} P1=${report.dfm.P1} P2=${report.dfm.P2} → ${report.dfm.verdict}`);
+        console.log('  （签字≠可制造，两者分开看）');
+      }
+      console.log(`\n  ${report.nextAction}\n`);
+    }
+    const code = { SIGNED: 0, SIGNED_WITH_GAPS: 0, NOT_SIGNED: 3, REFUSED: 1 }[report.decision] ?? 2;
+    process.exit(code);
+  }
 
   if (cmd === 'dump') {
     let loaded;

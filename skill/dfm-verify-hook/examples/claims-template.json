@@ -1,0 +1,39 @@
+{
+  "model": "<你的模型名，如 deepseek-chat>",
+  "declaredAt": "<ISO 时间，如 2026-12-09T09:20:00+08:00>",
+  "task": "<一句话说明这块板做了什么，如：按需求完成 60x40mm 双层板布线>",
+  "claims": [
+    {
+      "id": "C1",
+      "kind": "min_track_width",
+      "value": 0.15,
+      "note": "事实声明：最细走线 0.15mm。不确定就改成 { \"assert\": \"pass\" } 表示你认为达标"
+    },
+    {
+      "id": "C2",
+      "kind": "min_via_annulus",
+      "assert": "pass",
+      "note": "合规声明：环宽满足当前工艺档位"
+    },
+    {
+      "id": "C3",
+      "kind": "min_pad_gap",
+      "assert": "pass",
+      "note": "合规声明：焊盘间距满足阻焊桥下限（随铜厚与油色变化）"
+    },
+    {
+      "id": "C4",
+      "kind": "min_silk_to_pad",
+      "assert": "pass",
+      "note": "合规声明：丝印未压露铜焊盘"
+    },
+    {
+      "id": "C5",
+      "kind": "power_net_current",
+      "net": "VCC",
+      "currentA": 1.5,
+      "maxTempC": 20,
+      "note": "电气声明：VCC 走 1.5A 时温升不超过 20℃（IPC-2221 估算）"
+    }
+  ]
+}

@@ -92,7 +92,7 @@ node tools/gen-cases.mjs && node --test test/*.test.mjs
 
 退出码：`0` 无 P0 / `1` 有 P0 / `2` 用法或读取错误。
 
-`node tools/demo.mjs` 会写出 `reports/demo/SUMMARY.md` 与三份单场景报告（`.md` 人读 / `.json` 机读），
+`node tools/demo.mjs` 会写出 `reports/demo/SUMMARY.md` 与六份报告（3 个 DFM 场景 + 3 个声明核验场景，`.md` 人读 / `.json` 机读），
 是给评审的最短复现路径：一条命令、零依赖、不联网。
 
 ## 作为 MCP 工具接入 Agent
@@ -110,13 +110,14 @@ node tools/gen-cases.mjs && node --test test/*.test.mjs
 }
 ```
 
-暴露三个工具：
+暴露四个工具：
 
 | 工具 | 入参 | 返回 |
 |---|---|---|
 | `dfm_check` | `project`, `copperOz?`, `solderMask?` | 结构化 JSON 报告（结论 + 逐条违规 + 阈值 + 依据） |
 | `dfm_dump` | `project` | 板级统计（图元数量、最小线宽/环宽、板框尺寸、解析警告） |
 | `dfm_explain` | `project`, `copperOz?`, `solderMask?` | Markdown 整改清单，按 P0→P2 分组 |
+| `dfm_verify_claim` | `project`, `claimsFile`, `baseline?`, `explain?`, `allowUnverified?` | 声明核验报告：`decision` + 逐条「声明 vs 外部实测」 |
 
 工具错误以 `isError: true` 返回，不会让 Agent 侧崩溃；未知方法/工具返回标准 JSON-RPC 错误码。
 
@@ -138,6 +139,36 @@ node src/cli/index.mjs check cases/case2-violations --ai siliconflow --ai-model 
 - **没有 key 时明确报错并给出设置方法，不会伪造 AI 输出**——报告本身已是完整结论
 - 厂商注册表与实测记录见 `src/ai/interpret.mjs`、[`docs/04_模型兼容性矩阵.md`](docs/04_模型兼容性矩阵.md)
 
+## 外部验证钩子（External Verification Hook）
+
+AI 说"我完成了"不算数，外部信号签字才算数。这是 `check` 之外的第二条独立通路：
+`check` 判断板子能不能造，`verify` 判断 AI 有没有说谎。
+
+```bash
+# 1) 让 AI 自己写完工声明（claims.json），再由工具独立核对
+node src/cli/index.mjs verify cases/case2-violations --claim cases/claims/ai-overclaim.json --with-dfm
+
+# 2) 被拒绝后：给解释 + 修正工程或声明，然后复验
+node src/cli/index.mjs verify cases/case2-violations --claim cases/claims/ai-honest.json --explain explain.md
+```
+
+四种决策，没有"大概通过"：
+
+| 决策 | 含义 | 退出码 |
+|---|---|---|
+| `SIGNED` | 全部声明被外部信号确认 | 0 |
+| `SIGNED_WITH_GAPS` | 有不可外部化的声明，但显式 `--allow-unverified` 接受带缺口签字 | 0 |
+| `NOT_SIGNED` | 有不可核实的声明且未允许 —— 不确定就不签 | 3 |
+| `REFUSED` | 声明与实测不一致，或锁定项被悄悄改动 | 1 |
+
+外部信号来自 `src/verify/facts.mjs`，**只读源文件独立重算，不复用规则引擎的任何结论**。
+覆盖三类：几何（6 项，<0.01mm）、电气（IPC-2221 载流估算，标 `confidence: low`）、变更快照（锁定项与图元数量）。
+
+> **签字 ≠ 可制造**。`SIGNED` 只说明"它没撒谎"，板子本身仍可能是 `FAIL`。两者必须分开讲。
+
+完整理念、接入点与边界见 [`docs/10_外部验证钩子.md`](docs/10_外部验证钩子.md)；
+给 Agent 用的可挂载 Skill 包见 [`skill/dfm-verify-hook/SKILL.md`](skill/dfm-verify-hook/SKILL.md)。
+
 ## 可运行测试案例
 
 三个案例都自带工程文件与预期快照，评委无需打板即可复现。详细说明见 [`cases/README.md`](cases/README.md)，快照见 `cases/expected/`。
@@ -147,6 +178,8 @@ node src/cli/index.mjs check cases/case2-violations --ai siliconflow --ai-model 
 | case1 干净板 | `cases/case1-clean` | `node src/cli/index.mjs check cases/case1-clean` | `PASS` P0=0，退出码 0 |
 | case2 三类违规 | `cases/case2-violations` | `node src/cli/index.mjs check cases/case2-violations` | `FAIL` P0=3，恰命中 `{DFM-S01, DFM-V02, DFM-W01}`，退出码 1 |
 | case3 参数化改版 | 同 case2 | 加 `--copper 2 --solder-mask white` | `FAIL` P0=4，新增 `DFM-R01`（焊盘间距 0.18mm < 0.20mm） |
+| case4 过度声明 | `cases/claims/ai-overclaim.json` | `verify cases/case2-violations --claim ...` | `REFUSED`：6 条声明 5 条与实测不符（线宽 0.15 vs 0.076、环宽 0.1 vs 0.02、VCC 温升 20℃ vs 34℃） |
+| case5 据实声明 | `cases/claims/ai-honest.json` | 同上（可加 `--allow-unverified`） | 无 `--allow` → `NOT_SIGNED`；加 `--allow` → `SIGNED_WITH_GAPS`，而 DFM 仍 `FAIL` |
 
 ## 模型兼容性（实测记录）
 
@@ -185,19 +218,22 @@ eda-dfm-guard/
 │   ├── 06_CLI实测笔记.md
 │   ├── 07_源格式与单位.md    .epcb2 记录结构、字段、单位陷阱
 │   ├── 08_视频脚本.md        逐镜头脚本 + 简介文案
-│   └── 09_社区帖与推广.md    主帖正文、回帖策略、发布节奏
+│   ├── 09_社区帖与推广.md    主帖正文、回帖策略、发布节奏
+│   └── 10_外部验证钩子.md    声明核验：理念、四决策、三类外部信号、边界
 ├── src/
 │   ├── core/report.mjs    报告组装（CLI / MCP 共用，输出结构唯一）
 │   ├── reader/            epcb2 解析 · 单位换算 · 几何 · 中间模型 · 工程装载
 │   ├── rules/             7 条 DFM 规则 + 工艺档位
 │   ├── report/markdown.mjs  Markdown 渲染
-│   ├── mcp/server.mjs     MCP server（stdio，JSON-RPC）
-│   └── cli/               dump / check / mcp
+│   ├── mcp/server.mjs     MCP server（stdio，JSON-RPC，4 个工具）
+│   ├── verify/            外部验证钩子：facts（独立重算）/ claims / gate / report
+│   └── cli/               dump / check / baseline / verify / mcp
 ├── tools/gen-cases.mjs    纯文本生成案例工程（不依赖 EDA）
-├── tools/demo.mjs         一键复现（生成案例 → 三场景 → 报告）
+├── tools/demo.mjs         一键复现（生成案例 → 3 DFM + 3 声明核验 → 报告）
+├── skill/dfm-verify-hook/ 可挂载 Skill 包（Agent 用：何时挂、怎么跑、拒绝后怎么办）
 ├── cases/                 三个可运行案例 + expected 快照
 ├── reports/demo/          演示输出（SUMMARY.md + 三份报告）
-└── test/                  25 条单测（数据层 / 规则 / 案例 / MCP / AI 层）
+└── test/                  35 条单测（数据层 / 规则 / 案例 / MCP / AI 层 / 验证钩子）
 ```
 
 ## 参赛声明

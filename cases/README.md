@@ -60,3 +60,17 @@ CI 重跑后 diff 为空即通过。
 ## 新增案例的规矩
 
 新增案例必须同时提供：工程、`expected/` 快照、一段说明"为什么这个案例值得存在"。只加工程不加预期的不算案例。
+
+
+## 声明核验案例（外部验证钩子）
+
+同一块 `case2-violations`，配两份"AI 的完工声明"，用来演示钩子该拒绝时一定拒绝。
+
+| 文件 | 声明内容 | 命令 | 期望 |
+|---|---|---|---|
+| `claims/ai-overclaim.json` | 自称线宽 0.15、环宽 0.10、间距 0.20、丝印已避让、VCC 1.5A 温升 <20℃、DRC 全过 | `node src/cli/index.mjs verify cases/case2-violations --claim cases/claims/ai-overclaim.json --with-dfm` | `REFUSED`，5 条不一致 + 1 条不可核实，退出码 1 |
+| `claims/ai-honest.json` | 如实报 0.076 / 0.02 / 0.18 / -0.6，并保留无法自证的 `drc_pass` | 同上（换文件） | `NOT_SIGNED`，退出码 3 |
+| 同上 | 显式接受带缺口签字 | 追加 `--allow-unverified` | `SIGNED_WITH_GAPS`，退出码 0，但 DFM 仍 `FAIL` |
+
+**这三行是整个项目最想让人看到的东西**：AI 的自评可以被外部信号推翻；诚实声明也未必能签字；
+签字通过也不代表板子能造。
