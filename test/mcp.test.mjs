@@ -31,10 +31,10 @@ test('dfm_check 返回可直接解析的 JSON，含结论与规则命中', () =>
     rpc(3, 'tools/call', { name: 'dfm_check', arguments: { project: 'cases/case2-violations' } })
   );
   const report = JSON.parse(res.result.content[0].text);
-  assert.equal(report.summary.P0, 3);
+  assert.equal(report.summary.P0, 4);
   assert.deepEqual(
     report.findings.map((f) => f.ruleId),
-    ['DFM-S01', 'DFM-V02', 'DFM-W01']
+    ['DFM-S01', 'DFM-V02', 'DFM-W01', 'DFM-W02']
   );
 });
 

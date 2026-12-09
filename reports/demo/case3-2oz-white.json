@@ -10,7 +10,7 @@
     "pcb": "PCB1",
     "pcbFile": "cases\\case2-violations\\pcb\\PCB1.epcb2",
     "pcbCount": 1,
-    "byteLength": 7532
+    "byteLength": 7958
   },
   "process": {
     "profile": "2oz-white",
@@ -20,10 +20,10 @@
     "minTrackWidth": 0.127
   },
   "summary": {
-    "P0": 4,
+    "P0": 5,
     "P1": 0,
     "P2": 0,
-    "total": 4,
+    "total": 5,
     "verdict": "FAIL"
   },
   "findings": [
@@ -132,6 +132,39 @@
       "message": "走线宽度 0.076mm 低于 2oz-white 档下限 0.127mm",
       "suggestion": "该段加宽至 0.127mm 以上（推荐 0.15mm），或改走内层",
       "ref": "https://www.jlc.com/portal/vtechnology.html"
+    },
+    {
+      "ruleId": "DFM-W02",
+      "severity": "P0",
+      "evidence": "spec",
+      "layer": "TOP",
+      "location": {
+        "x": 6,
+        "y": 10.155,
+        "unit": "mm"
+      },
+      "measured": {
+        "value": 0.06,
+        "unit": "mm"
+      },
+      "threshold": {
+        "min": 0.127,
+        "unit": "mm",
+        "profile": "2oz-white"
+      },
+      "message": "走线(VCC, 0.25mm) 与 走线(SIG, 0.25mm) 同层铜间距 0.06mm，低于 2oz-white 档下限 0.127mm",
+      "suggestion": "拉开到 0.127mm 以上；密集区可改走内层、或把其中一段并到同网络",
+      "ref": "https://www.jlc.com/portal/vtechnology.html",
+      "meta": {
+        "items": [
+          "走线(VCC, 0.25mm)",
+          "走线(SIG, 0.25mm)"
+        ],
+        "nets": [
+          "VCC",
+          "SIG"
+        ]
+      }
     }
   ]
 }

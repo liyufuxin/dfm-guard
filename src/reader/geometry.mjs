@@ -170,3 +170,30 @@ export function textBox({ x, y, text, fontSize, strokeWidth, angle = 0, origin =
   else if (vAlign === 'TOP') oy = bh;
   return boxFromRect(x - ox, y - oy, bw, bh);
 }
+
+/** 线段到线段的精确最小距离（含相交判定），用于同层铜的线距规则 */
+export function segmentToSegmentDistance(a1, b1, a2, b2) {
+  const cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+  const d1 = cross(a2, b2, a1);
+  const d2 = cross(a2, b2, b1);
+  const d3 = cross(a1, b1, a2);
+  const d4 = cross(a1, b1, b2);
+  if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) return 0;
+  return Math.min(
+    segmentToPointDistance(a1, b1, a2),
+    segmentToPointDistance(a1, b1, b2),
+    segmentToPointDistance(a2, b2, a1),
+    segmentToPointDistance(a2, b2, b1)
+  );
+}
+
+/** 线段到点的距离 */
+export function segmentToPointDistance(a, b, p) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len2 = dx * dx + dy * dy;
+  if (len2 === 0) return Math.hypot(p.x - a.x, p.y - a.y);
+  let t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}

@@ -7,7 +7,7 @@
 | # | 立项目标（承诺） | 验收项（评委怎么验） | 证据 | 状态 |
 |---|---|---|---|---|
 | 1 | 从 `.eprj3` 工程只读提取 PCB 源数据 | 全程只读打开，不写回工程 | `src/reader/`（`epcb2.mjs` / `model.mjs` / `project.mjs`），无任何写盘调用 | ✅ |
-| 2 | 覆盖 ≥12 条可配置 DFM 规则 | 规则清单 + 每条触发样例 | 已实现 7 条，见 `docs/01` §7 与 `src/rules/index.mjs`；剩余 8 条在 backlog 并写明未做原因 | 🟡 7/12 |
+| 2 | 覆盖 ≥12 条可配置 DFM 规则 | 规则清单 + 每条触发样例 | 已实现 8 条，见 `docs/01` §7 与 `src/rules/index.mjs`；剩余 7 条在 backlog 并写明未做原因 | 🟡 8/12 |
 | 3 | 输出结构化 JSON 报告 | 字段完整、可被程序消费 | `reports/demo/*.json`、`cases/expected/*.json`；字段定义见 `docs/03` | ✅ |
 | 4 | 输出可读 Markdown 报告 | 含规则ID / 坐标 / 实测值 / 阈值 / 依据 / 建议 | `reports/demo/case2-violations.md`（`--format md` 生成） | ✅ |
 | 5 | 规则随工艺档位联动 | 1oz→2oz、绿油→白油，P0 数量与内容变化 | case3：P0 由 3 增至 4，新增 `DFM-R01`（0.18 < 0.20） | ✅ |

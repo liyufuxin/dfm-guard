@@ -6,7 +6,7 @@
     "version": "0.3.0",
     "module": "external-verification-hook"
   },
-  "generatedAt": "2026-12-09T03:42:39.101Z",
+  "generatedAt": "2026-12-09T04:42:19.908Z",
   "stage": "first-pass",
   "decision": "SIGNED_WITH_GAPS",
   "nextAction": "已带缺口签字：上面列出的声明未被外部信号覆盖，报告中已标注，不得对外声称已验证。",
@@ -16,7 +16,7 @@
     "pcb": "PCB1",
     "pcbFile": "cases\\case2-violations\\pcb\\PCB1.epcb2",
     "pcbCount": 1,
-    "byteLength": 7532
+    "byteLength": 7958
   },
   "claimSource": {
     "file": "cases/claims/ai-honest.json",
@@ -131,10 +131,10 @@
   "lockChecks": [],
   "explanation": null,
   "dfm": {
-    "P0": 3,
+    "P0": 4,
     "P1": 0,
     "P2": 0,
-    "total": 3,
+    "total": 4,
     "verdict": "FAIL"
   },
   "note": "签字只代表「声明与外部信号一致」，不代表板子本身可制造。可制造性结论看 DFM 规则输出，两者不可互相替代。"

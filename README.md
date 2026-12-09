@@ -60,6 +60,7 @@ Market Garden（1944，蒙哥马利）失败的原因不在兵力，而在**验�
 | ID | 级别 | 规则 | 阈值来源 | 依据 |
 |---|---|---|---|---|
 | `DFM-W01` | P0 | 最小线宽 | 常规 0.09mm / 2oz 0.127mm | 官方工艺能力 |
+| `DFM-W02` | P0 | 最小线距（同层异网铜） | 常规 0.09mm / 2oz 0.127mm | 官方工艺能力 |
 | `DFM-V01` | P0 | 过孔内径下限 | 0.15mm | 官方工艺能力 |
 | `DFM-V02` | P0 | 过孔环宽 | 0.05mm（单边） | 官方工艺能力 |
 | `DFM-R01` | P0 | 焊盘间距 / 阻焊桥 | 绿油 1oz 0.10 · 白/黑油 0.13 · 2oz 0.20 | 官方工艺能力 |
@@ -193,7 +194,7 @@ node src/cli/index.mjs verify cases/case2-violations --claim cases/claims/ai-hon
 | 案例 | 输入 | 运行命令 | 实测结果 |
 |---|---|---|---|
 | case1 干净板 | `cases/case1-clean` | `node src/cli/index.mjs check cases/case1-clean` | `PASS` P0=0，退出码 0 |
-| case2 三类违规 | `cases/case2-violations` | `node src/cli/index.mjs check cases/case2-violations` | `FAIL` P0=3，恰命中 `{DFM-S01, DFM-V02, DFM-W01}`，退出码 1 |
+| case2 四类违规 | `cases/case2-violations` | `node src/cli/index.mjs check cases/case2-violations` | `FAIL` P0=4，恰命中 `{DFM-S01, DFM-V02, DFM-W01, DFM-W02}`，退出码 1 |
 | case3 参数化改版 | 同 case2 | 加 `--copper 2 --solder-mask white` | `FAIL` P0=4，新增 `DFM-R01`（焊盘间距 0.18mm < 0.20mm） |
 | case4 过度声明 | `cases/claims/ai-overclaim.json` | `verify cases/case2-violations --claim ...` | `REFUSED`：6 条声明 5 条与实测不符（线宽 0.15 vs 0.076、环宽 0.1 vs 0.02、VCC 温升 20℃ vs 34℃） |
 | case5 据实声明 | `cases/claims/ai-honest.json` | 同上（可加 `--allow-unverified`） | 无 `--allow` → `NOT_SIGNED`；加 `--allow` → `SIGNED_WITH_GAPS`，而 DFM 仍 `FAIL` |
@@ -213,7 +214,7 @@ node src/cli/index.mjs verify cases/case2-violations --claim cases/claims/ai-hon
 
 - ✅ 读取 `.eprj3` 工程的 PCB 源数据（只读，不修改用户工程，不启动客户端）
 - ✅ 源单位 mil → mm 统一换算（`.epcb2` 长度单位是 mil，见 `docs/07_源格式与单位.md`）
-- ✅ 7 条规则，支持 1oz/2oz、绿油/白油/黑油 工艺档位切换
+- ✅ 8 条规则，支持 1oz/2oz、绿油/白油/黑油 工艺档位切换
 - ✅ 结构化 JSON 报告 + 退出码，可直接进 CI
 - ⚠️ 文字外框是估算（`0.62×字号`），丝印相关结论标 `heuristic`
 - ⚠️ 板边距离按板框外接矩形计算；异形板与内腔会偏保守，未做精确轮廓
@@ -250,7 +251,7 @@ eda-dfm-guard/
 ├── skill/dfm-verify-hook/ 可挂载 Skill 包（Agent 用：何时挂、怎么跑、拒绝后怎么办）
 ├── cases/                 三个可运行案例 + expected 快照
 ├── reports/demo/          演示输出（SUMMARY.md + 三份报告）
-└── test/                  35 条单测（数据层 / 规则 / 案例 / MCP / AI 层 / 验证钩子）
+└── test/                  36 条单测（数据层 / 规则 / 案例 / MCP / AI 层 / 验证钩子）
 ```
 
 ## 参赛声明

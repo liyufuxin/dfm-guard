@@ -178,7 +178,7 @@ const header = (title) =>
  * 60×40mm 双层板。
  * 埋点通过参数控制，保证 clean / violations 两块板几何完全同源。
  */
-function buildBoard({ title, thinTrack = false, brokenVia = false, silkOnPad = false }) {
+function buildBoard({ title, thinTrack = false, brokenVia = false, silkOnPad = false, tightSpacing = false }) {
   const W = 60;
   const H = 40;
   ticket = 400;
@@ -204,7 +204,7 @@ function buildBoard({ title, thinTrack = false, brokenVia = false, silkOnPad = f
   body.push(trackRecord({ net: 'VCC', x1: 12, y1: 20, x2: 12, y2: 24, width: 0.25 }));
   body.push(trackRecord({ net: 'VCC', x1: 12, y1: 24, x2: 30, y2: 24, width: 0.25 }));
   body.push(trackRecord({ net: 'VCC', x1: 30, y1: 24, x2: 30, y2: 20.4, width: 0.25 }));
-  body.push(trackRecord({ net: 'GND', x1: 18, y1: 20, x2: 18, y2: 28, width: 0.2 }));
+  body.push(trackRecord({ net: 'GND', layerId: 2, x1: 18, y1: 20, x2: 18, y2: 28, width: 0.2 }));
   body.push(trackRecord({ net: 'SIG', x1: 48, y1: 20, x2: 44, y2: 26, width: 0.15 }));
 
   // 违规埋点 1：细线 0.076mm
@@ -219,6 +219,12 @@ function buildBoard({ title, thinTrack = false, brokenVia = false, silkOnPad = f
   // 丝印：位号 R1、C1，字高 1mm、线宽 0.15mm，均离焊盘 >0.5mm
   body.push(textRecord({ text: 'R1', x: 15, y: 23, fontMm: 1, strokeMm: 0.15 }));
   body.push(textRecord({ text: 'C1', x: 31, y: 23, fontMm: 1, strokeMm: 0.15 }));
+
+  // 违规埋点 4：同层线距 0.06mm（两条 0.25mm 平行走线，中心距 0.31mm）
+  if (tightSpacing) {
+    body.push(trackRecord({ net: 'VCC', x1: 6, y1: 10, x2: 26, y2: 10, width: 0.25 }));
+    body.push(trackRecord({ net: 'SIG', x1: 6, y1: 10.31, x2: 26, y2: 10.31, width: 0.25 }));
+  }
 
   // 违规埋点 3：丝印压焊盘（文字左边缘压进 R1 焊盘 1 内部 0.6mm）
   if (silkOnPad) body.push(textRecord({ text: 'TP1', x: 12.2, y: 20, fontMm: 1, strokeMm: 0.15, origin: 'LEFT_MIDDLE' }));
@@ -284,7 +290,7 @@ const indexJson = (name) =>
 const root = fileURLToPath(new URL('..', import.meta.url));
 const cases = [
   { dir: 'case1-clean', title: 'case1-clean', opts: {} },
-  { dir: 'case2-violations', title: 'case2-violations', opts: { thinTrack: true, brokenVia: true, silkOnPad: true } },
+  { dir: 'case2-violations', title: 'case2-violations', opts: { thinTrack: true, brokenVia: true, silkOnPad: true, tightSpacing: true } },
 ];
 
 for (const c of cases) {

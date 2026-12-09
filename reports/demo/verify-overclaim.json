@@ -6,7 +6,7 @@
     "version": "0.3.0",
     "module": "external-verification-hook"
   },
-  "generatedAt": "2026-12-09T03:42:38.448Z",
+  "generatedAt": "2026-12-09T04:42:19.265Z",
   "stage": "first-pass",
   "decision": "REFUSED",
   "nextAction": "先给出解释（--explain <文件>），再修正工程或修正声明，然后重新验证。",
@@ -16,7 +16,7 @@
     "pcb": "PCB1",
     "pcbFile": "cases\\case2-violations\\pcb\\PCB1.epcb2",
     "pcbCount": 1,
-    "byteLength": 7532
+    "byteLength": 7958
   },
   "claimSource": {
     "file": "cases/claims/ai-overclaim.json",
@@ -124,7 +124,7 @@
       "declared": "20℃ 以内",
       "mode": "fact",
       "note": "VCC 供电 1.5A，已核对载流温升",
-      "external": "34.01℃（最细 0.25mm，3 段）",
+      "external": "34.01℃（最细 0.25mm，4 段）",
       "status": "MISMATCH",
       "delta": 14.01,
       "confidence": "low",
@@ -147,10 +147,10 @@
   "lockChecks": [],
   "explanation": null,
   "dfm": {
-    "P0": 3,
+    "P0": 4,
     "P1": 0,
     "P2": 0,
-    "total": 3,
+    "total": 4,
     "verdict": "FAIL"
   },
   "note": "签字只代表「声明与外部信号一致」，不代表板子本身可制造。可制造性结论看 DFM 规则输出，两者不可互相替代。"

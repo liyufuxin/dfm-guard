@@ -4,7 +4,7 @@
  * severity: P0 做不出来/必然加价 · P1 大概率降级 · P2 提示
  * evidence: 'spec' 来自嘉立创公开工艺文档 · 'heuristic' 工程经验/几何估算
  */
-import { rectGap, segmentToBoxDistance, round } from '../reader/geometry.mjs';
+import { rectGap, segmentToBoxDistance, segmentToSegmentDistance, round } from '../reader/geometry.mjs';
 
 /** 基础档：FR4、1oz、绿油、常规工艺 */
 export const DEFAULT_PROFILE = {
@@ -86,6 +86,76 @@ export function closestPadPair(model) {
   return best;
 }
 
+/** 同层铜图元收集：走线=线段+半宽，焊盘/过孔=外接框（焊盘↔焊盘交给 R01） */
+function copperItems(model) {
+  const items = [];
+  for (const t of model.tracks) {
+    if (!Number.isFinite(t.width)) continue;
+    items.push({
+      kind: 'track',
+      net: t.net,
+      layerId: t.layerId,
+      seg: [{ x: t.x1, y: t.y1 }, { x: t.x2, y: t.y2 }],
+      half: t.width / 2,
+      width: t.width,
+      at: { x: t.x1, y: t.y1 },
+    });
+  }
+  for (const p of model.pads) {
+    if (!p.box) continue;
+    items.push({
+      kind: 'pad',
+      net: p.net,
+      num: p.num,
+      layerId: p.layerId,
+      box: p.box,
+      half: 0,
+      at: { x: p.box.cx, y: p.box.cy },
+    });
+  }
+  for (const v of model.vias) {
+    if (!Number.isFinite(v.dia)) continue;
+    const half = v.dia / 2;
+    items.push({
+      kind: 'via',
+      net: v.net,
+      layerId: 12, // MULTI：贯穿所有层
+      box: { x: v.x - half, y: v.y - half, w: v.dia, h: v.dia, cx: v.x, cy: v.y },
+      half: 0,
+      at: { x: v.x, y: v.y },
+    });
+  }
+  return items;
+}
+
+function sameCopperLayer(a, b) {
+  if (a.layerId === 12 || b.layerId === 12) return true; // 通孔类贯穿
+  return a.layerId === b.layerId;
+}
+
+/** 铜到铜净间距：线段按半宽外扩，框按外接矩形 */
+function copperGap(a, b) {
+  if (a.kind === 'track' && b.kind === 'track') {
+    return segmentToSegmentDistance(a.seg[0], a.seg[1], b.seg[0], b.seg[1]) - a.half - b.half;
+  }
+  if (a.kind === 'track') return segmentToBoxDistance(a.seg[0], a.seg[1], b.box) - a.half;
+  if (b.kind === 'track') return segmentToBoxDistance(b.seg[0], b.seg[1], a.box) - b.half;
+  return rectGap(a.box, b.box);
+}
+
+function layerLabel(item) {
+  if (item.layerId === 1) return 'TOP';
+  if (item.layerId === 2) return 'BOTTOM';
+  if (item.layerId === 12) return 'MULTI';
+  return `L${item.layerId}`;
+}
+
+function describe(item) {
+  if (item.kind === 'track') return `走线(${item.net || '?'}, ${round(item.width, 3)}mm)`;
+  if (item.kind === 'pad') return `焊盘${item.num}(${item.net || '?'})`;
+  return `过孔(${item.net || '?'})`;
+}
+
 export const rules = [
   {
     id: 'DFM-W01',
@@ -112,6 +182,47 @@ export const rules = [
         }
       }
       return out;
+    },
+  },
+  {
+    id: 'DFM-W02',
+    severity: 'P0',
+    evidence: 'spec',
+    title: '最小线距（同层铜）',
+    ref: refs.tech,
+    check(model, profile) {
+      const min = profile.minTrackSpacing;
+      const items = copperItems(model);
+      const pairs = [];
+      for (let i = 0; i < items.length; i += 1) {
+        for (let j = i + 1; j < items.length; j += 1) {
+          const a = items[i];
+          const b = items[j];
+          // 焊盘↔焊盘由 DFM-R01（阻焊桥）负责，这里不重复报
+          if (a.kind === 'pad' && b.kind === 'pad') continue;
+          if (!sameCopperLayer(a, b)) continue;
+          if (a.net && b.net && a.net === b.net) continue;
+          const gap = copperGap(a, b);
+          if (!Number.isFinite(gap) || gap >= min) continue;
+          pairs.push({ a, b, gap });
+        }
+      }
+      pairs.sort((x, y) => x.gap - y.gap);
+      return pairs.slice(0, 8).map(({ a, b, gap }) =>
+        finding(this, profile, {
+          layer: layerLabel(a),
+          x: (a.at.x + b.at.x) / 2,
+          y: (a.at.y + b.at.y) / 2,
+          measured: Math.max(gap, 0),
+          min,
+          message:
+            gap < 0
+              ? `${describe(a)} 与 ${describe(b)} 同层重叠 ${round(-gap, 3)}mm（不同网络），蚀刻会短路`
+              : `${describe(a)} 与 ${describe(b)} 同层铜间距 ${round(gap, 3)}mm，低于 ${profile.name} 档下限 ${min}mm`,
+          suggestion: `拉开到 ${min}mm 以上；密集区可改走内层、或把其中一段并到同网络`,
+          meta: { meta: { items: [describe(a), describe(b)], nets: [a.net, b.net] } },
+        })
+      );
     },
   },
   {

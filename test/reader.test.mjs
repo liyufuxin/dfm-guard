@@ -93,7 +93,7 @@ test('阻焊桥下限随铜厚与油色变化', () => {
   assert.equal(maskBridgeMin(makeProfile({ copperOz: 2, solderMask: 'green' })), 0.2);
 });
 
-test('案例：case1 全合规 PASS，case2 恰命中三处违规', () => {
+test('案例：case1 全合规 PASS，case2 恰命中四处违规', () => {
   const clean = loadBoard('cases/case1-clean');
   const cleanRun = runRules(clean.model, DEFAULT_PROFILE);
   assert.equal(cleanRun.summary.P0, 0);
@@ -103,7 +103,7 @@ test('案例：case1 全合规 PASS，case2 恰命中三处违规', () => {
   const badRun = runRules(bad.model, DEFAULT_PROFILE);
   assert.deepEqual(
     badRun.findings.map((f) => f.ruleId).sort(),
-    ['DFM-S01', 'DFM-V02', 'DFM-W01']
+    ['DFM-S01', 'DFM-V02', 'DFM-W01', 'DFM-W02']
   );
 });
 
@@ -122,4 +122,41 @@ test('每条 finding 都带工艺依据链接与可核验数值', () => {
     assert.ok(Number.isFinite(f.measured.value));
     assert.ok(Number.isFinite(f.threshold.min));
   }
+});
+
+test('DFM-W02 线距：跨层不计、同网不计、相交判短路', () => {
+  const mk = (tracks) => ({ tracks, pads: [], vias: [], texts: [], outline: { box: null } });
+  const t = (net, layerId, y, x1 = 0, x2 = 10, width = 0.25) => ({
+    net, layerId, x1, y1: y, x2, y2: y, width,
+  });
+
+  // 同层、异网、间距 0.06mm < 0.09mm → 命中
+  const hit = runRules(mk([t('A', 1, 0), t('B', 1, 0.31)]), DEFAULT_PROFILE).findings;
+  assert.equal(hit.length, 1);
+  assert.equal(hit[0].ruleId, 'DFM-W02');
+  assert.ok(Math.abs(hit[0].measured.value - 0.06) < 1e-6, `实测 ${hit[0].measured.value}`);
+  assert.equal(hit[0].severity, 'P0');
+
+  // 分层放置 → 不命中（各走各的层，是常规做法）
+  assert.equal(runRules(mk([t('A', 1, 0), t('B', 2, 0.31)]), DEFAULT_PROFILE).findings.length, 0);
+
+  // 同网络 → 不命中（同一块铜不存在"间距"问题）
+  assert.equal(runRules(mk([t('A', 1, 0), t('A', 1, 0.31)]), DEFAULT_PROFILE).findings.length, 0);
+
+  // 交叉必短路：实测为 0 且判 P0
+  const cross = runRules(
+    mk([
+      t('A', 1, 0),
+      { net: 'B', layerId: 1, x1: 5, y1: -3, x2: 5, y2: 3, width: 0.25 },
+    ]),
+    DEFAULT_PROFILE
+  ).findings;
+  assert.equal(cross.length, 1);
+  assert.equal(cross[0].measured.value, 0);
+  assert.match(cross[0].message, /短路/);
+
+  // 2oz 档线距下限升到 0.127mm：同一对 0.11mm 的线由合规变违规
+  const pair = mk([t('A', 1, 0), t('B', 1, 0.36)]);
+  assert.equal(runRules(pair, DEFAULT_PROFILE).findings.length, 0);
+  assert.equal(runRules(pair, makeProfile({ copperOz: 2 })).findings.length, 1);
 });

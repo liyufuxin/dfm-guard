@@ -60,7 +60,7 @@ test('据实声明 → SIGNED，但 DFM 结论仍可为 FAIL（签字≠可制�
   const r = verify({ project: case2, claimsFile: claim('ai-honest.json'), allowUnverified: true, withDfm: true });
   assert.equal(r.decision, 'SIGNED_WITH_GAPS');
   assert.equal(r.dfm.verdict, 'FAIL');
-  assert.equal(r.dfm.P0, 3);
+  assert.equal(r.dfm.P0, 4);
   assert.match(r.note, /不代表板子本身可制造/);
 });
 
