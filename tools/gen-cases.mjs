@@ -142,7 +142,9 @@ const pourRecord = ({ net, layerId = 1, name, order = 1, w, h, keepIsland = fals
 
 const header = (title) =>
   [
-    '{"type":"DOCHEAD","ticket":4}||{"docType":"PCB","client":"19cc6d5271c538fd","uuid":"817148e039cc5848","updateTime":1796747173068,"version":"1796747173068","editVersion":"4.1.126","user":{}}|',
+    // 记录之间以「行尾 `|` + 换行」分隔，DOCHEAD 也必须独占一行：
+    // 与下一条 META 粘连会让 EDA 客户端解析失败并丢弃整个 PCB 文档。
+    '{"type":"DOCHEAD","ticket":4}||{"docType":"PCB","client":"19cc6d5271c538fd","uuid":"817148e039cc5848","updateTime":1796747173068,"version":"1796747173068","editVersion":"4.1.126","user":{}}|\n',
     line('META', 'META', { title, parent: '', source: '', board: '6e50d9171d58aa4c', zIndex: null }),
     line('PRIMITIVE', '["PRIMITIVE","ALL"]', { display: true, pick: false, transparency: null, viewMode: null }),
     line('CANVAS', 'CANVAS', {
@@ -229,7 +231,8 @@ function buildBoard({ title, thinTrack = false, brokenVia = false, silkOnPad = f
   // 违规埋点 3：丝印压焊盘（文字左边缘压进 R1 焊盘 1 内部 0.6mm）
   if (silkOnPad) body.push(textRecord({ text: 'TP1', x: 12.2, y: 20, fontMm: 1, strokeMm: 0.15, origin: 'LEFT_MIDDLE' }));
 
-  return header(title) + body.join('');
+  // EDA 实测格式：最后一条记录没有行尾 `|`，也没有结尾换行
+  return (header(title) + body.join('')).replace(/\|\n$/, '');
 }
 
 const PCB_UUID = '817148e039cc5848';
