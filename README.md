@@ -77,11 +77,42 @@ node src/cli/index.mjs check cases/case2-violations --copper 2 --solder-mask whi
 # 结构化输出（CI / 快照 / 给 Agent 消费）
 node src/cli/index.mjs check cases/case2-violations --json
 
+# Markdown 整改清单（可直接贴给人看）
+node src/cli/index.mjs check cases/case2-violations --format md --copper 2 --solder-mask white
+
+# 作为 MCP server 启动，供任意 Agent 调用
+node src/cli/index.mjs mcp
+
 # 重新生成案例工程 / 跑全部断言
 node tools/gen-cases.mjs && node --test test/*.test.mjs
 ```
 
 退出码：`0` 无 P0 / `1` 有 P0 / `2` 用法或读取错误。
+
+## 作为 MCP 工具接入 Agent
+
+零依赖 stdio 实现（JSON-RPC 2.0，按行分隔），任何支持 MCP 的客户端都能挂上去：
+
+```json
+{
+  "mcpServers": {
+    "dfm-guard": {
+      "command": "node",
+      "args": ["<你的路径>/eda-dfm-guard/src/cli/index.mjs", "mcp"]
+    }
+  }
+}
+```
+
+暴露三个工具：
+
+| 工具 | 入参 | 返回 |
+|---|---|---|
+| `dfm_check` | `project`, `copperOz?`, `solderMask?` | 结构化 JSON 报告（结论 + 逐条违规 + 阈值 + 依据） |
+| `dfm_dump` | `project` | 板级统计（图元数量、最小线宽/环宽、板框尺寸、解析警告） |
+| `dfm_explain` | `project`, `copperOz?`, `solderMask?` | Markdown 整改清单，按 P0→P2 分组 |
+
+工具错误以 `isError: true` 返回，不会让 Agent 侧崩溃；未知方法/工具返回标准 JSON-RPC 错误码。
 
 ## 可运行测试案例
 
@@ -129,12 +160,15 @@ eda-dfm-guard/
 │   ├── 06_CLI实测笔记.md
 │   └── 07_源格式与单位.md    .epcb2 记录结构、字段、单位陷阱
 ├── src/
+│   ├── core/report.mjs    报告组装（CLI / MCP 共用，输出结构唯一）
 │   ├── reader/            epcb2 解析 · 单位换算 · 几何 · 中间模型 · 工程装载
 │   ├── rules/             7 条 DFM 规则 + 工艺档位
-│   └── cli/               dump / check
+│   ├── report/markdown.mjs  Markdown 渲染
+│   ├── mcp/server.mjs     MCP server（stdio，JSON-RPC）
+│   └── cli/               dump / check / mcp
 ├── tools/gen-cases.mjs    纯文本生成案例工程（不依赖 EDA）
 ├── cases/                 三个可运行案例 + expected 快照
-└── test/                  11 条单测（含三案例断言）
+└── test/                  19 条单测（数据层 / 规则 / 案例 / MCP）
 ```
 
 ## 参赛声明

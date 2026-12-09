@@ -8,6 +8,7 @@
   "scripts": {
     "dump": "node src/cli/index.mjs dump",
     "check": "node src/cli/index.mjs check",
+    "mcp": "node src/cli/index.mjs mcp",
     "gen:cases": "node tools/gen-cases.mjs",
     "case:all": "node tools/gen-cases.mjs && node --test test/*.test.mjs",
     "test": "node --test test/*.test.mjs"
