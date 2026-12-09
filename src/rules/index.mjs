@@ -49,17 +49,19 @@ const refs = {
   capability: 'https://www.jlc.com/portal/appointCapability.html',
   tech: 'https://www.jlc.com/portal/vtechnology.html',
   via: 'http://jlc.com/portal/q6i48279.html',
+  flow: 'https://prodocs.lceda.cn/',
 };
 
 function finding(rule, profile, extra) {
+  const unit = extra.unit || 'mm';
   return {
     ruleId: rule.id,
     severity: extra.severity || rule.severity,
     evidence: extra.evidence || rule.evidence,
     layer: extra.layer || null,
     location: { x: round(extra.x, 3), y: round(extra.y, 3), unit: 'mm' },
-    measured: { value: round(extra.measured, 4), unit: 'mm' },
-    threshold: { min: extra.min, unit: 'mm', profile: profile.name },
+    measured: { value: round(extra.measured, 4), unit },
+    threshold: { min: extra.min, unit, profile: profile.name },
     message: extra.message,
     suggestion: extra.suggestion,
     ref: rule.ref,
@@ -386,6 +388,81 @@ export const rules = [
             suggestion: tooSmall ? '字高放大到 1mm 以上' : '线宽加到 0.15mm 以上',
             meta: { meta: { text: t.text } },
           })
+        );
+      }
+      return out;
+    },
+  },
+  {
+    id: 'DFM-N01',
+    severity: 'P1',
+    evidence: 'process',
+    title: '原理图先行（设计来源）',
+    ref: refs.flow,
+    check(model, profile) {
+      // 手写样本与单测里的裸模型没有 components，本规则不适用
+      const pcbComps = model.components || [];
+      if (!pcbComps.length) return [];
+      const sch = model.schematic;
+      const out = [];
+      const at = model.outline?.box
+        ? { x: model.outline.box.x + model.outline.box.w / 2, y: model.outline.box.y + model.outline.box.h / 2 }
+        : { x: 0, y: 0 };
+      const emit = (measured, message, suggestion, meta) =>
+        out.push(
+          finding(this, profile, {
+            layer: 'DOC',
+            x: at.x,
+            y: at.y,
+            measured,
+            min: 0,
+            unit: 'count',
+            message,
+            suggestion,
+            meta: { meta },
+          })
+        );
+
+      if (!sch || sch.pageCount === 0) {
+        emit(
+          pcbComps.length,
+          `PCB 上有 ${pcbComps.length} 个器件，但工程里没有任何原理图页，这块板没有设计来源`,
+          '先在原理图里放器件、连线，再「导入变更」到 PCB；PCB 上的器件不允许手摆',
+          { pcbComponents: pcbComps.length, schematicPages: 0 }
+        );
+        return out;
+      }
+
+      if (!sch.components.length) {
+        emit(
+          pcbComps.length,
+          `PCB 上有 ${pcbComps.length} 个器件，原理图页里却只有图框、没有任何真实器件`,
+          '把器件放回原理图并连线，再「导入变更」到 PCB；只画 PCB 不画原理图无法核对网表',
+          { pcbComponents: pcbComps.length, schematicPages: sch.pageCount }
+        );
+        return out;
+      }
+
+      // 两侧都有器件：PCB 位号必须在原理图里找得到
+      const schSet = new Set(sch.designators);
+      const orphans = pcbComps.filter((c) => c.designator && !schSet.has(c.designator));
+      for (const c of orphans.slice(0, 8)) {
+        emit(
+          1,
+          `PCB 器件 ${c.designator}（${c.deviceName || '未知器件'}）在原理图里找不到对应位号`,
+          `把 ${c.designator} 补进原理图并重新导入变更；手摆在 PCB 上的器件不参与网表`,
+          { designator: c.designator, device: c.deviceName }
+        );
+      }
+
+      // 原理图有网络、PCB 铜图元却全无网络：网表没导进去
+      const copper = [...model.tracks, ...model.pads];
+      if (sch.nets.length && copper.length && copper.every((c) => !c.net)) {
+        emit(
+          copper.length,
+          `原理图已定义 ${sch.nets.length} 个网络，但 PCB 上 ${copper.length} 个铜图元全未分配网络，网表未导入`,
+          '在 PCB 编辑器执行「从原理图导入变更」，让网表落到走线与焊盘上',
+          { schematicNets: sch.nets.length, copperPrimitives: copper.length }
         );
       }
       return out;

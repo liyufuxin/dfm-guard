@@ -209,3 +209,130 @@ test('焊盘落位：PAD 坐标为器件局部，须叠加 COMPONENT 的位置�
   assert.equal(legacy.pads[0].componentId, undefined);
   assert.equal(legacy.stats.componentCount, 0);
 });
+
+// ---------- DFM-N01 原理图先行 ----------
+
+import { buildSchematicPage, buildSchematicModel } from '../src/reader/esch2.mjs';
+
+const schRec = (type, id, payload) =>
+  `{"type":"${type}","ticket":1,"id":${JSON.stringify(id)}}||${JSON.stringify(payload)}|`;
+
+/** PCB 侧记录（模块级，供 DFM-N01 用例复用） */
+const rec = (type, id, payload) =>
+  `{"type":"${type}","ticket":1,"id":${JSON.stringify(id)}}||${JSON.stringify(payload)}|`;
+
+test('原理图页解析：图框符号不算器件，位号来自 ATTR', () => {
+  const src = [
+    // 图框：DeviceName 以 Drawing-Symbol 开头
+    schRec('COMPONENT', 'frame', {
+      partId: 'pid1',
+      x: 0,
+      y: 0,
+      attrs: { DeviceName: JSON.stringify({ name: 'Drawing-Symbol_A4', uuid: 'aaa' }) },
+    }),
+    schRec('ATTR', 'a1', { parentId: 'frame', key: 'Title Block', value: '' }),
+    // 真实器件
+    schRec('COMPONENT', 'u1', {
+      partId: 'pid2',
+      x: 100,
+      y: 100,
+      attrs: { DeviceName: JSON.stringify({ name: 'NE555', uuid: 'bbb' }) },
+    }),
+    schRec('ATTR', 'a2', { parentId: 'u1', key: 'Designator', value: 'U1' }),
+    // 导线组 + 网络名
+    schRec('WIRE', 'w1', { lineGroup: 'w1' }),
+    schRec('ATTR', 'a3', { parentId: 'w1', key: 'NET', value: 'VCC' }),
+  ].join('\n');
+
+  const page = buildSchematicPage(readRecords(src));
+  assert.equal(page.components.length, 2);
+  assert.equal(page.realComponents.length, 1);
+  assert.equal(page.realComponents[0].designator, 'U1');
+  assert.deepEqual(page.nets, ['VCC']);
+  assert.equal(page.wireCount, 1);
+
+  const model = buildSchematicModel([page]);
+  assert.deepEqual(model.designators, ['U1']);
+  assert.equal(model.warnings.length, 0);
+});
+
+test('原理图只有图框时给出警告，不把它当器件', () => {
+  const page = buildSchematicPage(
+    readRecords(
+      schRec('COMPONENT', 'frame', {
+        partId: 'pid1',
+        x: 0,
+        y: 0,
+        attrs: { DeviceName: JSON.stringify({ name: 'Drawing-Symbol_A4', uuid: 'aaa' }) },
+      })
+    )
+  );
+  assert.equal(page.realComponents.length, 0);
+  assert.match(page.warnings[0], /只有图框/);
+});
+
+test('DFM-N01：PCB 有器件但无原理图页 → P1 process', () => {
+  const model = buildBoardModel(
+    readRecords(
+      [
+        rec('COMPONENT', 'compA', { layerId: 1, x: mil(20), y: mil(10), angle: 0 }),
+        rec('ATTR', 'd1', { parentId: 'compA', key: 'Designator', value: 'U1' }),
+      ].join('\n')
+    )
+  );
+  model.schematic = { pageCount: 0, components: [], designators: [], nets: [], wireCount: 0, warnings: [] };
+  const n01 = runRules(model, DEFAULT_PROFILE).findings.filter((f) => f.ruleId === 'DFM-N01');
+  assert.equal(n01.length, 1);
+  assert.equal(n01[0].severity, 'P1');
+  assert.equal(n01[0].evidence, 'process');
+  assert.match(n01[0].message, /没有任何原理图页/);
+});
+
+test('DFM-N01：PCB 位号在原理图里找不到 → 逐条报出', () => {
+  const model = buildBoardModel(
+    readRecords(
+      [
+        rec('COMPONENT', 'compA', { layerId: 1, x: mil(20), y: mil(10), angle: 0 }),
+        rec('ATTR', 'd1', { parentId: 'compA', key: 'Designator', value: 'U1' }),
+        rec('COMPONENT', 'compB', { layerId: 1, x: mil(30), y: mil(10), angle: 0 }),
+        rec('ATTR', 'd2', { parentId: 'compB', key: 'Designator', value: 'R9' }),
+      ].join('\n')
+    )
+  );
+  model.schematic = {
+    pageCount: 1,
+    components: [{ id: 's1', designator: 'U1' }],
+    designators: ['U1'],
+    nets: [],
+    wireCount: 0,
+    warnings: [],
+  };
+  const n01 = runRules(model, DEFAULT_PROFILE).findings.filter((f) => f.ruleId === 'DFM-N01');
+  assert.equal(n01.length, 1);
+  assert.match(n01[0].message, /R9/);
+});
+
+test('DFM-N01：手写样本无 COMPONENT 时不适用，不产生噪音', () => {
+  const model = buildBoardModel(readRecords(SRC));
+  const n01 = runRules(model, DEFAULT_PROFILE).findings.filter((f) => f.ruleId === 'DFM-N01');
+  assert.equal(n01.length, 0);
+});
+
+test('DFM-N01：原理图有网络但 PCB 铜图元全无网络 → 报网表未导入', () => {
+  const model = buildBoardModel(readRecords(SRC));
+  model.components = [{ id: 'c1', designator: 'U1', deviceName: 'NE555' }];
+  model.schematic = {
+    pageCount: 1,
+    components: [{ id: 's1', designator: 'U1' }],
+    designators: ['U1'],
+    nets: ['SIG', 'VCC', 'GND'],
+    wireCount: 3,
+    warnings: [],
+  };
+  // 把所有铜图元网络清空，模拟「网表没导入」
+  for (const t of model.tracks) t.net = '';
+  for (const p of model.pads) p.net = '';
+  const n01 = runRules(model, DEFAULT_PROFILE).findings.filter((f) => f.ruleId === 'DFM-N01');
+  assert.equal(n01.length, 1);
+  assert.match(n01[0].message, /网表未导入/);
+});

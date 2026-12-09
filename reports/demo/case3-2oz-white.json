@@ -10,7 +10,9 @@
     "pcb": "PCB1",
     "pcbFile": "cases/case2-violations/pcb/PCB1.epcb2",
     "pcbCount": 1,
-    "byteLength": 8087
+    "byteLength": 8087,
+    "schematicPages": 0,
+    "schematicComponents": 0
   },
   "process": {
     "profile": "2oz-white",

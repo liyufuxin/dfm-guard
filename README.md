@@ -221,7 +221,7 @@ node src/cli/index.mjs verify cases/case2-violations --claim cases/claims/ai-hon
 
 - ✅ 读取 `.eprj3` 工程的 PCB 源数据（只读，不修改用户工程，不启动客户端）
 - ✅ 源单位 mil → mm 统一换算（`.epcb2` 长度单位是 mil，见 `docs/07_源格式与单位.md`）
-- ✅ 8 条规则，支持 1oz/2oz、绿油/白油/黑油 工艺档位切换
+- ✅ 9 条规则（8 条工艺 + 1 条流程 `DFM-N01` 原理图先行），支持 1oz/2oz、绿油/白油/黑油 工艺档位切换
 - ✅ 结构化 JSON 报告 + 退出码，可直接进 CI
 - ⚠️ 文字外框是估算（`0.62×字号`），丝印相关结论标 `heuristic`
 - ⚠️ 板边距离按板框外接矩形计算；异形板与内腔会偏保守，未做精确轮廓
@@ -247,11 +247,12 @@ eda-dfm-guard/
 │   ├── 10_外部验证钩子.md    声明核验：理念、四决策、三类外部信号、边界
 │   ├── 11_GitHub建仓与推送.md  建仓流程、认证、四种网络受阻情形下的落地路径
 │   ├── 12_真实工程样本.md    真实 .eprj3 的创建流程、记录格式校正
-│   └── 13_EDA画板实测.md     用 API 画真板：四个坑、板框真实格式、空网络降级
+│   ├── 13_EDA画板实测.md     用 API 画真板：四个坑、板框真实格式、空网络降级
+│   └── 14_原理图先行规矩.md   DFM-N01 判据、字段来源、原理图→PCB 落地路径
 ├── src/
 │   ├── core/report.mjs    报告组装（CLI / MCP 共用，输出结构唯一）
-│   ├── reader/            epcb2 解析 · 单位换算 · 几何 · 中间模型 · 工程装载
-│   ├── rules/             8 条 DFM 规则 + 工艺档位
+│   ├── reader/            epcb2 / esch2 解析 · 单位换算 · 几何 · 中间模型 · 工程装载
+│   ├── rules/             9 条规则（8 条工艺 + DFM-N01 流程）+ 工艺档位
 │   ├── report/markdown.mjs  Markdown 渲染
 │   ├── mcp/server.mjs     MCP server（stdio，JSON-RPC，4 个工具）
 │   ├── verify/            外部验证钩子：facts（独立重算）/ claims / gate / report
@@ -262,7 +263,7 @@ eda-dfm-guard/
 ├── cases/                 三个可运行案例 + expected 快照
 ├── examples/real-555-board/  EDA 4.1.126 写出的真实工程：7 器件 / 32 焊盘 / 真实板框（非手写）
 ├── reports/demo/          演示输出（SUMMARY.md + 三份报告）
-└── test/                  37 条单测（数据层 / 规则 / 案例 / MCP / AI 层 / 验证钩子）
+└── test/                  43 条单测（数据层 / 规则 / 案例 / MCP / AI 层 / 验证钩子）
 ```
 
 ## 已知限制（如实标注）
@@ -270,7 +271,7 @@ eda-dfm-guard/
 | 限制 | 影响 | 状态 |
 |---|---|---|
 | 案例 `cases/` 是纯文本生成的 `.epcb2` | 能喂给本工具，但**不能**保证 EDA 客户端打开 | 记录于 `docs/13`；`examples/real-555-board` 是 EDA 真实产物，可作为对照 |
-| 真板未走原理图，无网表 | 走线 `netName` 为空 → W02 走 P2 降级分支；焊盘网络未分配 | 器件放置接口已验证可用；原理图链路见 `docs/13` §5 |
+| 真板未走原理图，无网表 | 走线 `netName` 为空 → W02 走 P2 降级分支；焊盘网络未分配 | **已由 `DFM-N01` 显式报出**（P1 / `process`），判据与落地路径见 `docs/14` |
 | EDA 4.1.126 的 `pcb_PrimitivePad.create` 抛 `primitiveId` 空指针 | **不影响**画板：焊盘由封装生成，走 `pcb_PrimitiveComponent.create` | 属官方 alpha 范围，见 `docs/13` §0 |
 | 未分配网络（`netName === ''`）的铜 | 无法判定是否短路，W02 降级为 P2 并提示先分配网络 | 已修，见 `docs/13` §3 |
 | 载流估算 | IPC-2221 经验公式，`confidence: low` | 只做方向性提示，不做判据 |

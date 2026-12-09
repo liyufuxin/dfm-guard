@@ -59,6 +59,13 @@ export function renderMarkdown(report) {
     lines.push('');
   }
 
+  if (findings.some((f) => f.evidence === 'process')) {
+    lines.push(
+      '> 标注 `process` 的条目不是工艺能力问题，而是**设计流程**问题：板子没有原理图来源时，网表与封装一致性无从核对，改版必然返工。'
+    );
+    lines.push('');
+  }
+
   lines.push('## 依据');
   lines.push('');
   const refs = [...new Set(findings.map((f) => f.ref))];

@@ -104,6 +104,7 @@ export function buildBoardModel(records) {
   const vias = [];
   const padDrafts = [];
   const components = [];
+  const componentAttrs = [];
   const padLinks = [];
   const texts = [];
   const pours = [];
@@ -157,6 +158,13 @@ export function buildBoardModel(records) {
         break;
       }
       case RECORD_TYPES.COMPONENT: {
+        // attrs.DeviceName 是 JSON 串 {name, source, uuid}；PCB 侧位号另走 ATTR
+        let dev = null;
+        try {
+          dev = typeof p.attrs?.DeviceName === 'string' ? JSON.parse(p.attrs.DeviceName) : null;
+        } catch {
+          dev = null;
+        }
         components.push({
           id: rec.id,
           index: components.length,
@@ -165,7 +173,16 @@ export function buildBoardModel(records) {
           y: mil2mm(p.y),
           angle: Number(p.angle) || 0,
           locked: p.locked === true,
+          designator: null,
+          deviceName: dev?.name ?? null,
+          deviceUuid: dev?.uuid ?? null,
         });
+        break;
+      }
+      case RECORD_TYPES.ATTR: {
+        // PCB 侧位号不在 COMPONENT 载荷里，而是以 ATTR 挂在器件行 id 上。
+        // parentId 为空的那批是封装内部属性（Pin Name / Pin Number 等），不参与。
+        if (p.parentId) componentAttrs.push({ parentId: p.parentId, key: p.key, value: p.value });
         break;
       }
       case RECORD_TYPES.PAD_NET: {
@@ -234,6 +251,16 @@ export function buildBoardModel(records) {
       }
       default:
         break;
+    }
+  }
+
+  // ---- 器件属性回填：位号来自挂在器件行 id 上的 ATTR ----
+  if (componentAttrs.length) {
+    const byId = new Map(components.map((c) => [c.id, c]));
+    for (const a of componentAttrs) {
+      const comp = byId.get(a.parentId);
+      if (!comp) continue; // parentId 指向焊盘/封装内部图元，不是器件
+      if (a.key === 'Designator' && a.value) comp.designator = String(a.value);
     }
   }
 
