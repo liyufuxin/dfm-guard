@@ -1,5 +1,9 @@
 # Bridgeguard · 嘉立创EDA AI 可制造性检查助手
 
+[![CI](https://github.com/liyufuxin/dfm-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/liyufuxin/dfm-guard/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Node](https://img.shields.io/badge/node-%E2%89%A518-brightgreen.svg)](package.json)
+
 > 报名项目名 `Bridgeguard`（表单全称 `Bridgeguard（可制造性检查）`）；仓库名与命令名 `dfm-guard`（同一个东西，两个称呼）。
 > 立项状态：**已通过立项审核**（2026-12-09，工具生态赛道）。
 > 仓库：https://github.com/liyufuxin/dfm-guard
