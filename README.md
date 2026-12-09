@@ -1,7 +1,8 @@
 # Bridgeguard · 嘉立创EDA AI 可制造性检查助手
 
 > 报名项目名 `Bridgeguard`（表单全称 `Bridgeguard（可制造性检查）`）；仓库名与命令名 `dfm-guard`（同一个东西，两个称呼）。
-> 立项状态：**已提交报名，审核中**（2026-12-09，工具生态赛道）。
+> 立项状态：**已通过立项审核**（2026-12-09，工具生态赛道）。
+> 仓库：https://github.com/liyufuxin/dfm-guard
 
 > 参赛作品 · 嘉立创EDA AI 驱动硬件开发工具生态热身赛
 > 赛道：工具生态赛道（CLI + MCP server；附可挂载 Skill 包）
