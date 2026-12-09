@@ -1,7 +1,7 @@
 # DFM Guard · 嘉立创EDA AI 可制造性检查助手
 
 > 参赛作品 · 嘉立创EDA AI 驱动硬件开发工具生态热身赛
-> 赛道：AI Agent 赛道（Agent Skill + MCP 工具）
+> 赛道：工具生态赛道（CLI + MCP server；附可挂载 Skill 包）
 > 参赛话题：`#嘉立创EDA AI生态热身赛`
 
 ## 一句话说明
