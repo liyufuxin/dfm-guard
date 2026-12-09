@@ -30,11 +30,15 @@ jobs:
           git diff --exit-code cases/
 
       # 3. 三个案例的快照与预期一致
+      #    check 对含 P0 的案例按设计返回 3，而 Actions 默认 shell 是 bash -e，
+      #    直接运行会在 case2 处中断。故先关掉 errexit 生成产物，再单独校验 diff。
       - name: Case snapshots
         run: |
+          set +e
           node src/cli/index.mjs check cases/case1-clean --json > /tmp/c1.json
           node src/cli/index.mjs check cases/case2-violations --json > /tmp/c2.json
           node src/cli/index.mjs check cases/case2-violations --copper 2 --solder-mask white --json > /tmp/c3.json
+          set -e
           diff /tmp/c1.json cases/expected/case1-clean.json
           diff /tmp/c2.json cases/expected/case2-violations.json
           diff /tmp/c3.json cases/expected/case3-2oz-white.json
