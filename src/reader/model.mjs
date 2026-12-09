@@ -111,6 +111,43 @@ export function buildBoardModel(records) {
   const outlinePaths = [];
   const warnings = [];
 
+  // ---- 预处理：分块 + DEVICE→FOOTPRINT 映射 ----
+  // 源文件按 DOCHEAD 分块：SYMBOL / FOOTPRINT / DEVICE / PCB。
+  // PAD 记录的 id（e7、e15…）是「封装文档内部」的图元编号，跨封装必然重复
+  // （实测：53 条 PAD 只有 36 个唯一 id，e15 出现 4 次）。因此焊盘几何必须按
+  // (封装块 uuid, padId) 索引；「器件 → 封装块」靠
+  // COMPONENT.attrs.DeviceName.uuid → DEVICE 块 → META.attributes.FootprintName.uuid 串起来。
+  const padBlockOf = new Map(); // PAD 记录 -> 所在块 uuid
+  const deviceFootprint = new Map(); // deviceUuid -> footprintUuid
+  {
+    let curUuid = null;
+    let curType = null;
+    for (const rec of records) {
+      if (rec.type === RECORD_TYPES.DOCHEAD) {
+        curUuid = rec.payload?.uuid ?? null;
+        curType = rec.payload?.docType ?? null;
+        continue;
+      }
+      if (rec.type === RECORD_TYPES.PAD) {
+        padBlockOf.set(rec, curUuid);
+        continue;
+      }
+      if (rec.type === RECORD_TYPES.META && curType === 'DEVICE') {
+        const at = rec.payload?.attributes;
+        if (!at) continue;
+        let fpUuid = null;
+        try {
+          const fn = typeof at.FootprintName === 'string' ? JSON.parse(at.FootprintName) : null;
+          fpUuid = fn?.uuid ?? null;
+        } catch {
+          fpUuid = null;
+        }
+        if (!fpUuid && typeof at.Footprint === 'string') fpUuid = at.Footprint;
+        if (curUuid && fpUuid) deviceFootprint.set(curUuid, fpUuid);
+      }
+    }
+  }
+
   for (const rec of records) {
     const p = rec.payload;
     if (!p) continue;
@@ -154,7 +191,7 @@ export function buildBoardModel(records) {
         }
         // 坐标此时仍是「器件局部」：真实 EDA 板里 centerX/centerY 相对器件原点，
         // 必须由后面的 COMPONENT 变换搬到板坐标。见 model 末尾的对位逻辑。
-        padDrafts.push({ rec, p, geo });
+        padDrafts.push({ rec, p, geo, blockUuid: padBlockOf.get(rec) ?? null });
         break;
       }
       case RECORD_TYPES.COMPONENT: {
@@ -183,11 +220,45 @@ export function buildBoardModel(records) {
         // PCB 侧位号不在 COMPONENT 载荷里，而是以 ATTR 挂在器件行 id 上。
         // parentId 为空的那批是封装内部属性（Pin Name / Pin Number 等），不参与。
         if (p.parentId) componentAttrs.push({ parentId: p.parentId, key: p.key, value: p.value });
+        // ⚠️ 真实 EDA 板的可视位号也是 ATTR，不是 STRING：
+        // 落在丝印层 + valueVisible + 带坐标字号，才是真的印在板上的字。
+        // 不收进来 DFM-S01/S02 对真实板会完全失效（报 0 条 = 假通过）。
+        if (
+          (p.layerId === LAYER.TOP_SILK || p.layerId === LAYER.BOTTOM_SILK) &&
+          p.valueVisible === true &&
+          p.x != null &&
+          p.y != null &&
+          p.fontSize != null
+        ) {
+          const fontSize = mil2mm(p.fontSize);
+          const strokeWidth = mil2mm(p.strokeWidth ?? 0);
+          const text = String(p.value ?? p.key ?? '');
+          const angle = Number(p.angle) || 0;
+          // 板上实例不带 align，继承封装模板的 LEFT_BOTTOM
+          const origin = p.align || 'LEFT_BOTTOM';
+          const x = mil2mm(p.x);
+          const y = mil2mm(p.y);
+          texts.push({
+            id: rec.id,
+            text,
+            layerId: p.layerId,
+            layer: layerName(p.layerId),
+            x,
+            y,
+            fontSize,
+            strokeWidth,
+            angle,
+            box: textBox({ x, y, text, fontSize, strokeWidth, angle, origin }),
+            fromAttr: true,
+            componentId: p.parentId || null,
+          });
+        }
         break;
       }
       case RECORD_TYPES.PAD_NET: {
         const link = parsePadNetId(rec.id);
-        if (link) padLinks.push(link);
+        // 焊盘网络写在 PAD_NET.padNet 上，PAD.netName 恒为空（实测 4.1.126）
+        if (link) padLinks.push({ ...link, net: p.padNet || '' });
         break;
       }
       case RECORD_TYPES.STRING: {
@@ -265,41 +336,21 @@ export function buildBoardModel(records) {
   }
 
   // ---- 焊盘落位：把「器件局部坐标」搬到板坐标 ----
-  // 真实 EDA 板里 PAD.centerX/centerY 相对器件原点，必须叠加 COMPONENT 的 (x,y,angle)；
-  // PAD_NET 记录给出「焊盘 → 器件」归属，且与 PAD 记录同序（逐器件逐焊盘写入）。
-  // 手写样本既无 COMPONENT 也无 PAD_NET，走原路径，坐标按绝对处理。
+  // 真实 EDA 工程里 PAD 记录是「封装定义」：同一封装被多个器件共用（实测 53 条），
+  // PAD_NET 才是「焊盘实例」（实测 69 条），id = ["PAD_NET", 器件id, 焊盘号, pad记录id]。
+  // 因此必须以 PAD_NET 为驱动逐条实例化。早先按 PAD 记录逐条对位的写法会把共用
+  // PAD 记录的几何张冠李戴到别的器件上（实测：C1 的 0805 焊盘被套上了 0603 几何）。
+  // 手写样本既无 COMPONENT 也无 PAD_NET，走原路径：PAD 记录按绝对坐标处理。
   const componentById = new Map(components.map((c) => [c.id, c]));
-  const usedLinks = new Set();
   const pads = [];
 
-  for (let i = 0; i < padDrafts.length; i += 1) {
-    const { rec, p, geo } = padDrafts[i];
-    const num = String(p.num ?? '');
-    let link = null;
-
-    if (padLinks[i] && padLinks[i].padId === rec.id && padLinks[i].padNumber === num) {
-      link = padLinks[i];
-      usedLinks.add(i);
-    } else if (padLinks.length) {
-      const alt = padLinks.findIndex(
-        (l, k) => !usedLinks.has(k) && l.padId === rec.id && l.padNumber === num,
-      );
-      if (alt !== -1) {
-        link = padLinks[alt];
-        usedLinks.add(alt);
-      } else {
-        warnings.push(`焊盘 ${num} 找不到所属器件，按绝对坐标处理`);
-      }
-    }
-
-    const comp = link ? componentById.get(link.componentId) : null;
+  const placePad = (rec, p, geo, num, net, comp) => {
     const localX = mil2mm(p.centerX);
     const localY = mil2mm(p.centerY);
     let x = localX;
     let y = localY;
     let box = geo.box;
     let approx = geo.approx;
-
     if (comp) {
       const [rx, ry] = rotatePoint(localX, localY, comp.angle);
       x = round(comp.x + rx, 6);
@@ -308,11 +359,11 @@ export function buildBoardModel(records) {
       box = { x: round(comp.x + rb.x, 6), y: round(comp.y + rb.y, 6), w: rb.w, h: rb.h };
       approx = geo.approx || rb.approx;
     }
-
     const pad = {
       id: rec.id,
       num,
-      net: p.netName || '',
+      // 网络优先取 PAD_NET.padNet：真实工程里 PAD.netName 恒为空，网络只落在 PAD_NET 上
+      net: net || p.netName || '',
       layerId: p.layerId,
       layer: layerName(p.layerId),
       through: p.layerId === LAYER.MULTI,
@@ -330,12 +381,58 @@ export function buildBoardModel(records) {
       pad.componentIndex = comp.index;
     }
     pads.push(pad);
-  }
+  };
 
-  if (padLinks.length && padLinks.length !== padDrafts.length) {
-    warnings.push(
-      `PAD 与 PAD_NET 记录数不一致（${padDrafts.length} / ${padLinks.length}），已按最大重叠部分对位`,
-    );
+  if (padLinks.length) {
+    // 按 (封装块 uuid, padId) 索引，避免跨封装的同名 padId 互相覆盖
+    const byKey = new Map();
+    const byId = new Map();
+    for (const d of padDrafts) {
+      byKey.set(`${d.blockUuid ?? ''}|${d.rec.id}`, d);
+      if (!byId.has(d.rec.id)) byId.set(d.rec.id, []);
+      byId.get(d.rec.id).push(d);
+    }
+    const seen = new Set();
+    let orphan = 0;
+    let ambiguous = 0;
+    for (const link of padLinks) {
+      // 同一焊盘重复登记才跳过；SW1 的四个机械脚 num 同为 "4"，但 padId 各不相同，
+      // 必须按三元组判重，否则会把四个脚合并成一个。
+      const key = `${link.componentId}|${link.padNumber}|${link.padId}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const comp = componentById.get(link.componentId) || null;
+      if (!comp) {
+        orphan += 1;
+        continue;
+      }
+      const fpUuid = comp.deviceUuid ? deviceFootprint.get(comp.deviceUuid) : null;
+      let draft = fpUuid ? byKey.get(`${fpUuid}|${link.padId}`) : null;
+      if (!draft) {
+        // 回退：单封装文件或手写样本里 padId 全局唯一，按 id 直接取
+        const cands = byId.get(link.padId) || [];
+        if (cands.length === 1) draft = cands[0];
+        else if (cands.length > 1) {
+          ambiguous += 1;
+          continue;
+        }
+      }
+      if (!draft) {
+        orphan += 1;
+        continue;
+      }
+      placePad(draft.rec, draft.p, draft.geo, link.padNumber, link.net, comp);
+    }
+    if (orphan) warnings.push(`${orphan} 条 PAD_NET 找不到对应的 PAD 记录或器件，已跳过`);
+    if (ambiguous) {
+      warnings.push(
+        `${ambiguous} 条 PAD_NET 的 padId 在多个封装块中重复且无法确定所属封装，已跳过`,
+      );
+    }
+  } else {
+    for (const { rec, p, geo } of padDrafts) {
+      placePad(rec, p, geo, String(p.num ?? ''), '', null);
+    }
   }
 
   const outlineBox = outlinePaths.length ? boxOfPoints(outlinePaths[0]) : null;

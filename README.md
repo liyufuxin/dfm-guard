@@ -271,7 +271,8 @@ eda-dfm-guard/
 | 限制 | 影响 | 状态 |
 |---|---|---|
 | 案例 `cases/` 是纯文本生成的 `.epcb2` | 能喂给本工具，但**不能**保证 EDA 客户端打开 | 记录于 `docs/13`；`examples/real-555-board` 是 EDA 真实产物，可作为对照 |
-| 真板未走原理图，无网表 | 走线 `netName` 为空 → W02 走 P2 降级分支；焊盘网络未分配 | **已由 `DFM-N01` 显式报出**（P1 / `process`），判据与落地路径见 `docs/14` |
+| 真板已走原理图，18 器件 15 网络全布通 | EDA DRC 常驻 1 条 `Netlist Error`（CLI 下 `importChanges` 不落地，改用器件身份关联 + 焊盘网络直写） | 电气无误；GUI 里点一次「导入变更」即可消除。见 `docs/13` §5 |
+| 读取层曾两次对真实板失效 | 焊盘几何错位 / 丝印盲区，曾给出假 PASS | 已修并用 EDA API 交叉验证（69/69 焊盘匹配）。见 `docs/13` 坑 6 / 坑 7 |
 | EDA 4.1.126 的 `pcb_PrimitivePad.create` 抛 `primitiveId` 空指针 | **不影响**画板：焊盘由封装生成，走 `pcb_PrimitiveComponent.create` | 属官方 alpha 范围，见 `docs/13` §0 |
 | 未分配网络（`netName === ''`）的铜 | 无法判定是否短路，W02 降级为 P2 并提示先分配网络 | 已修，见 `docs/13` §3 |
 | 载流估算 | IPC-2221 经验公式，`confidence: low` | 只做方向性提示，不做判据 |

@@ -6,7 +6,7 @@
     "version": "0.3.0",
     "module": "external-verification-hook"
   },
-  "generatedAt": "2026-12-09T14:57:35.802Z",
+  "generatedAt": "2026-12-09T16:04:27.755Z",
   "stage": "first-pass",
   "decision": "NOT_SIGNED",
   "nextAction": "以下声明无法外部核实：C5。补充外部信号，或显式传 --allow-unverified 接受带缺口签字。",

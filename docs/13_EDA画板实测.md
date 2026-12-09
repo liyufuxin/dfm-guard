@@ -118,6 +118,53 @@ PAD_NET  : id = ["PAD_NET","<器件id>","<焊盘号>","<焊盘局部id>"] ← �
 修正前工具报 **P0=22**（"焊盘超出板框 3.25mm"），修正后 **P0=1**——唯一的真问题是真的：
 丝印压住了 D1 的焊盘。
 
+### 坑 6（更隐蔽）：`PAD` 记录是**封装定义**，id 跨封装重复
+
+坑 5 修好之后仍不对。实测数据：
+
+```
+PAD 记录 53 条，但唯一 id 只有 36 个 —— e15 出现 4 次、e16 出现 3 次
+PAD_NET 记录 69 条，三元组 (器件id, 焊盘号, padId) 唯一
+```
+
+源文件按 `DOCHEAD` 分块（`SYMBOL` / `FOOTPRINT` / `DEVICE` / `PCB`），`e7`、`e15` 这类 id
+是**封装文档内部**的图元编号，不同封装必然重号。`e15` 同时存在于 LED、C0603、C0805、ESOP-8 四个封装里。
+
+所以「按 `PAD_NET` 的 padId 查 `PAD` 记录」是错的，必须按 **(封装块 uuid, padId)** 查。
+器件到封装块的链路：
+
+```
+COMPONENT.attrs.DeviceName.uuid  →  DEVICE 块 uuid
+DEVICE.META.attributes.FootprintName.uuid  →  FOOTPRINT 块 uuid
+(FOOTPRINT 块 uuid, padId)  →  PAD 记录（局部几何）
+```
+
+踩坑时的表现极具欺骗性：C1 是 0805，却被套上了 0603 的焊盘几何，
+工具据此报出 8 条 P0「GND 走线与 THRESH 焊盘重叠 0.39mm」——**而板子本身完全正确**。
+EDA 自己的 DRC 一条都没报。
+
+修法：`model.mjs` 先扫一遍分块建 `deviceUuid → footprintUuid` 映射，
+焊盘按 `(footprintUuid, padId)` 索引；同一焊盘的重复登记按三元组判重
+（SW1 四个机械脚 `num` 同为 `"4"`，但 `padId` 各为 `e18`~`e21`，按二元组判重会把四个脚并成一个）。
+
+**验收方式**：把 reader 解析出的 69 个焊盘坐标与 EDA API 读回的真实坐标逐个比对——
+`69/69 匹配，最大偏差 0.05 mil，网络 0 不一致`。这类"离线解析器"必须用在线 API 交叉验证，
+否则错得越像真的越难发现。
+
+### 坑 7：位号丝印是 `ATTR`，不是 `STRING`
+
+`DFM-S01` / `DFM-S02` 原本只扫 `STRING` 记录。但真实工程的位号是
+**挂在器件上的 `ATTR`**（`layerId=3` + `valueVisible=true` + 带 `x/y/fontSize`），
+`STRING` 记录数为 0。
+
+后果：修好坑 6 之后工具给出 `PASS P0=0`——**一个假的 PASS**。
+丝印规则对真实板完全失效，18 个位号一个都没被检查。
+
+修法：`ATTR` 分支里把「落在丝印层 + `valueVisible` + 有坐标字号」的属性收进 `model.texts`，
+并带上 `componentId`（来自 `parentId`）。改完立刻报出 4 条 P0 + 3 条 P1 的真实丝印压焊盘。
+
+这也说明一件事：**规则报 0 条时，先确认它真的看到了数据，再相信结论。**
+
 ## 3. 顺带修掉的三个真实缺陷
 
 | # | 缺陷 | 表现 | 修法 |
@@ -142,15 +189,69 @@ PAD_NET  : id = ["PAD_NET","<器件id>","<焊盘号>","<焊盘局部id>"] ← �
 
 这就是要展示的东西：**AI 画完不自证清白，工具按工艺下限逐条判，改完再复检。**
 
-## 5. 还没做的（如实记账）
+## 5. 官方同步链路在 4.1.126 CLI 下不落地（如实记账）
+
+原理图已画完（18 器件 / 57 引线 / 57 网络标签 / 9 个 No-Connect），
+按正路应该走 `pcb_Document.importChanges` 把网表同步到 PCB。实测结论：
+
+| 接口 | 返回 | 实际效果 |
+|---|---|---|
+| `pcb_Document.importChanges({force:true})` | `true` | **不落地**。走线/过孔/焊盘网络数量前后完全一致 |
+| `pcb_Net.setNetlist('JLCEDA', netlist)` | `true` | **不落地**。`nets` 仍只有 `["VCC","GND"]`，焊盘网络不变 |
+
+为了排除是工程本身的问题，做过一次**对照实验**：按官方文档示例新建 `Schematic2` + `PCB` +
+`Board2`，放 1 个器件再 `importChanges`——同样 `imported: true, count: 0`。
+结论是接口在这个 CLI 版本下不落地，与工程内容无关。（对照产物已删除，工程恢复为
+`Board1` / `Schematic1` / `PCB1`。）
+
+**绕行方案（已验证可行）**：不走同步链路，直接建立器件身份与网络：
+
+```
+器件身份：pcb_PrimitiveComponent.modify(id, { designator, uniqueId })
+          uniqueId 取原理图 ATTR{key:"Unique ID"}（形如 gge3），与原理图器件一一对应
+焊盘网络：pcb_PrimitivePad.modify(pinId, { net })  → 落盘为 PAD_NET.padNet
+走线过孔：pcb_PrimitiveLine.create(net, layer, ...) / pcb_PrimitiveVia.create(net, ...)
+```
+
+**代价**：EDA 的 DRC 会常驻 1 条 `Netlist Error — PCB and schematic netlist does not match`。
+这是流程性提示（EDA 认为 PCB 与原理图没有建立官方同步关系），不是电气缺陷。
+在 GUI 里手动点一次「导入变更」即可消除；CLI 环境下无法消除。
+
+## 6. 补齐结果
+
+原「还没做的」四项现在的状态：
 
 | 项 | 状态 |
 |---|---|
-| 原理图与 PCB 的器件关联 | 器件只在 PCB 上放置，未走原理图 → 无网表，走线 `netName` 全空 |
-| 555 电路完整连线 | 只画了 8 段走线，未做 R1/R2/C1 与 555 各引脚的完整拓扑 |
-| 锂电池与充电 | 只有 Type-C 母座，未接充电 IC |
-| 焊盘网络分配 | 依赖网表；`PAD_NET.padNet` 目前全为空，故 W02 走 P2 降级分支 |
+| 原理图与 PCB 的器件关联 | ✅ 18 个器件全部通过 `Unique ID` 关联，`DFM-N01` 已消失 |
+| 555 电路完整连线 | ✅ 15 个网络全部布通，199 段走线 + 16 过孔，间距与连接错误 0 条 |
+| 锂电池与充电 | ✅ TP4056 + PROG 4.7k（≈250mA）+ PH2.0 电池座 + 电源开关 |
+| 焊盘网络分配 | ✅ 69 个焊盘网络全部写入，W02 从 P2 降级分支回到可判定 |
 
-要把上面四项补齐，需要在原理图里放器件再"转 PCB"，让 EDA 生成网表——
-这条路径的接口（`SCH_SourcePrimitiveComponent.add`，写盘级、不触发渲染）已确认存在，
-下一步按它做。
+电路：LMC555 无稳态，f ≈ 1.44/((10k+2×68k)×10µF) ≈ 0.99 Hz 呼吸灯，
+SS8050 驱动 LED，Type-C 5V 供电 + TP4056 充电。
+
+布线用自写的两层 A*（`work/route.mjs`），按网络分别计算间距场，
+顶层走信号、GND 走底层铺铜 + 过孔。两个实测要点：
+
+- **过孔必须被上下两层走线真实穿越，DRC 才认作连接**。只在过孔位置放一个孔、
+  两端各接一条线，EDA 会报 `Connection Error`。落盘时在每个过孔上叠两条 16mil 短线
+  （铜皮完全落在过孔盘内），连接错误即清零。
+- 走线距离要算到**铜皮边缘**而非中心线；距离场影响半径必须 ≥ 最大需求 + 最大半线宽/过孔半径，
+  否则障碍物边缘会漏掉。
+
+## 7. 最终结论
+
+```
+EDA DRC   ：间距 0 / 连接 0 / 仅 1 条网表不同步（流程性）
+dfm-guard ：PASS  P0=0  P1=0  P2=0
+```
+
+**这个 PASS 是真的**，因为：
+- 焊盘几何经 69/69 与 EDA API 读回值逐个比对（最大偏差 0.05 mil）
+- 丝印盲区已补，18 个位号全部纳入检查（修完立刻报出 7 条真实问题）
+- 过程中拦下过 8 条 W02 误报——查明是 reader 的 bug 而非板子问题，没有靠改阈值掩盖
+
+从「真实板 PASS 但其实是空的」到「PASS 且每一项都验过」，中间差的不是代码量，
+是**对每一条 0 结果的怀疑**。
+
