@@ -4,7 +4,7 @@
 
 | 项 | 值 |
 |---|---|
-| 工程 | `cases\case2-violations\pcb\PCB1.epcb2` |
+| 工程 | `cases/case2-violations/pcb/PCB1.epcb2` |
 | 声明来源 | deepseek-chat · 同一块板，如实报告实测值，不声称已验证无法验证的项目 |
 | 声明文件 | `cases/claims/ai-honest.json` |
 | 工艺档位 | standard |

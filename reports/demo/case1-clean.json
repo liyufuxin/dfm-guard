@@ -8,9 +8,9 @@
     "dir": "cases/case1-clean",
     "name": "case1-clean",
     "pcb": "PCB1",
-    "pcbFile": "cases\\case1-clean\\pcb\\PCB1.epcb2",
+    "pcbFile": "cases/case1-clean/pcb/PCB1.epcb2",
     "pcbCount": 1,
-    "byteLength": 6658
+    "byteLength": 6787
   },
   "process": {
     "profile": "standard",

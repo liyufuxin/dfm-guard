@@ -1,6 +1,6 @@
 # DFM 检查报告 · case2-violations
 
-- PCB：`PCB1`（1 块板 / 7.8 KB 源文件）
+- PCB：`PCB1`（1 块板 / 7.9 KB 源文件）
 - 工艺：1oz 铜厚 · green 阻焊 · 阻焊桥下限 0.1mm · 线宽下限 0.09mm
 - 结论：**FAIL** —— P0 4 / P1 0 / P2 0
 

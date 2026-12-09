@@ -6,7 +6,7 @@
     "version": "0.3.0",
     "module": "external-verification-hook"
   },
-  "generatedAt": "2026-12-09T04:42:19.588Z",
+  "generatedAt": "2026-12-09T14:23:30.638Z",
   "stage": "first-pass",
   "decision": "NOT_SIGNED",
   "nextAction": "以下声明无法外部核实：C5。补充外部信号，或显式传 --allow-unverified 接受带缺口签字。",
@@ -14,9 +14,9 @@
     "dir": "cases/case2-violations",
     "name": "case2-violations",
     "pcb": "PCB1",
-    "pcbFile": "cases\\case2-violations\\pcb\\PCB1.epcb2",
+    "pcbFile": "cases/case2-violations/pcb/PCB1.epcb2",
     "pcbCount": 1,
-    "byteLength": 7958
+    "byteLength": 8087
   },
   "claimSource": {
     "file": "cases/claims/ai-honest.json",

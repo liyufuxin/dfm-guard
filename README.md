@@ -204,6 +204,7 @@ node src/cli/index.mjs verify cases/case2-violations --claim cases/claims/ai-hon
 | case3 参数化改版 | 同 case2 | 加 `--copper 2 --solder-mask white` | `FAIL` P0=4，新增 `DFM-R01`（焊盘间距 0.18mm < 0.20mm） |
 | case4 过度声明 | `cases/claims/ai-overclaim.json` | `verify cases/case2-violations --claim ...` | `REFUSED`：6 条声明 5 条与实测不符（线宽 0.15 vs 0.076、环宽 0.1 vs 0.02、VCC 温升 20℃ vs 34℃） |
 | case5 据实声明 | `cases/claims/ai-honest.json` | 同上（可加 `--allow-unverified`） | 无 `--allow` → `NOT_SIGNED`；加 `--allow` → `SIGNED_WITH_GAPS`，而 DFM 仍 `FAIL` |
+| case6 真实 EDA 工程 | `examples/real-555-board` | `node src/cli/index.mjs check examples/real-555-board` | `PASS` P0=0 / P2=3（未分配网络的走线见 P2），板框 40×25mm |
 
 ## 模型兼容性（实测记录）
 
@@ -244,7 +245,9 @@ eda-dfm-guard/
 │   ├── 08_视频脚本.md        逐镜头脚本 + 简介文案
 │   ├── 09_社区帖与推广.md    主帖正文、回帖策略、发布节奏
 │   ├── 10_外部验证钩子.md    声明核验：理念、四决策、三类外部信号、边界
-│   └── 11_GitHub建仓与推送.md  建仓流程、认证、四种网络受阻情形下的落地路径
+│   ├── 11_GitHub建仓与推送.md  建仓流程、认证、四种网络受阻情形下的落地路径
+│   ├── 12_真实工程样本.md    真实 .eprj3 的创建流程、记录格式校正
+│   └── 13_EDA画板实测.md     用 API 画真板：四个坑、板框真实格式、空网络降级
 ├── src/
 │   ├── core/report.mjs    报告组装（CLI / MCP 共用，输出结构唯一）
 │   ├── reader/            epcb2 解析 · 单位换算 · 几何 · 中间模型 · 工程装载
@@ -257,9 +260,19 @@ eda-dfm-guard/
 ├── tools/demo.mjs         一键复现（生成案例 → 3 DFM + 3 声明核验 → 报告）
 ├── skill/dfm-verify-hook/ 可挂载 Skill 包（Agent 用：何时挂、怎么跑、拒绝后怎么办）
 ├── cases/                 三个可运行案例 + expected 快照
+├── examples/real-555-board/  EDA 4.1.126 用 API 画出的真实工程（非手写，工具可读）
 ├── reports/demo/          演示输出（SUMMARY.md + 三份报告）
 └── test/                  36 条单测（数据层 / 规则 / 案例 / MCP / AI 层 / 验证钩子）
 ```
+
+## 已知限制（如实标注）
+
+| 限制 | 影响 | 状态 |
+|---|---|---|
+| 案例 `cases/` 是纯文本生成的 `.epcb2` | 能喂给本工具，但**不能**保证 EDA 客户端打开 | 记录于 `docs/13`；`examples/real-555-board` 是 EDA 真实产物，可作为对照 |
+| EDA 4.1.126 的 `pcb_PrimitivePad.create` 抛 `primitiveId` 空指针 | 无法用 API 生成焊盘 → `examples/` 那块真板无焊盘 | 官方 alpha 范围；`V01/V02/R01/S01` 对无焊盘板空过 |
+| 未分配网络（`netName === ''`）的铜 | 无法判定是否短路，W02 降级为 P2 并提示先分配网络 | 已修，见 `docs/13` §3 |
+| 载流估算 | IPC-2221 经验公式，`confidence: low` | 只做方向性提示，不做判据 |
 
 ## 参赛声明
 

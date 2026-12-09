@@ -4,7 +4,7 @@
 
 | 项 | 值 |
 |---|---|
-| 工程 | `cases\case2-violations\pcb\PCB1.epcb2` |
+| 工程 | `cases/case2-violations/pcb/PCB1.epcb2` |
 | 声明来源 | deepseek-chat · 按需求完成 case2 板布线，工艺约束均已满足，可下单打样 |
 | 声明文件 | `cases/claims/ai-overclaim.json` |
 | 工艺档位 | standard |

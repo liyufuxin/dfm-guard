@@ -6,7 +6,7 @@
     "version": "0.3.0",
     "module": "external-verification-hook"
   },
-  "generatedAt": "2026-12-09T04:42:19.265Z",
+  "generatedAt": "2026-12-09T14:23:30.235Z",
   "stage": "first-pass",
   "decision": "REFUSED",
   "nextAction": "先给出解释（--explain <文件>），再修正工程或修正声明，然后重新验证。",
@@ -14,9 +14,9 @@
     "dir": "cases/case2-violations",
     "name": "case2-violations",
     "pcb": "PCB1",
-    "pcbFile": "cases\\case2-violations\\pcb\\PCB1.epcb2",
+    "pcbFile": "cases/case2-violations/pcb/PCB1.epcb2",
     "pcbCount": 1,
-    "byteLength": 7958
+    "byteLength": 8087
   },
   "claimSource": {
     "file": "cases/claims/ai-overclaim.json",

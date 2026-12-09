@@ -201,26 +201,37 @@ export const rules = [
           // 焊盘↔焊盘由 DFM-R01（阻焊桥）负责，这里不重复报
           if (a.kind === 'pad' && b.kind === 'pad') continue;
           if (!sameCopperLayer(a, b)) continue;
-          if (a.net && b.net && a.net === b.net) continue;
+          // 网络未分配时无法判定短路是否成立：空网络既不能证明"不同网络"，
+          // 也不能证明"同网络"。真实板子上大量走线/过孔是画完未分配网络的，
+          // 若按 P0 报，会把合规板子误判成大面积短路。故降级为 P2 如实标注。
+          const netKnown = Boolean(a.net && b.net);
+          if (netKnown && a.net === b.net) continue;
           const gap = copperGap(a, b);
           if (!Number.isFinite(gap) || gap >= min) continue;
-          pairs.push({ a, b, gap });
+          pairs.push({ a, b, gap, netKnown });
         }
       }
-      pairs.sort((x, y) => x.gap - y.gap);
-      return pairs.slice(0, 8).map(({ a, b, gap }) =>
+      // 已知不同网络的排在前面，保证 P0 名额先给真缺陷
+      pairs.sort((x, y) => (x.netKnown === y.netKnown ? x.gap - y.gap : x.netKnown ? -1 : 1));
+      const confirmed = pairs.filter((p) => p.netKnown).slice(0, 8);
+      const unknown = pairs.filter((p) => !p.netKnown).slice(0, 3);
+      return [...confirmed, ...unknown].map(({ a, b, gap, netKnown }) =>
         finding(this, profile, {
           layer: layerLabel(a),
           x: (a.at.x + b.at.x) / 2,
           y: (a.at.y + b.at.y) / 2,
           measured: Math.max(gap, 0),
           min,
-          message:
-            gap < 0
+          severity: netKnown ? undefined : 'P2',
+          message: netKnown
+            ? gap < 0
               ? `${describe(a)} 与 ${describe(b)} 同层重叠 ${round(-gap, 3)}mm（不同网络），蚀刻会短路`
-              : `${describe(a)} 与 ${describe(b)} 同层铜间距 ${round(gap, 3)}mm，低于 ${profile.name} 档下限 ${min}mm`,
-          suggestion: `拉开到 ${min}mm 以上；密集区可改走内层、或把其中一段并到同网络`,
-          meta: { meta: { items: [describe(a), describe(b)], nets: [a.net, b.net] } },
+              : `${describe(a)} 与 ${describe(b)} 同层铜间距 ${round(gap, 3)}mm，低于 ${profile.name} 档下限 ${min}mm`
+            : `${describe(a)} 与 ${describe(b)} 同层距离 ${round(Math.max(gap, 0), 3)}mm，但一方未分配网络，无法判定是否短路`,
+          suggestion: netKnown
+            ? `拉开到 ${min}mm 以上；密集区可改走内层、或把其中一段并到同网络`
+            : `在 EDA 中为走线/过孔分配网络（或铺铜后重新生成网络表）再复检；本项不计入合格判定`,
+          meta: { meta: { items: [describe(a), describe(b)], nets: [a.net, b.net], netKnown } },
         })
       );
     },

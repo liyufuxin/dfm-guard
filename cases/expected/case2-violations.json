@@ -10,7 +10,7 @@
     "pcb": "PCB1",
     "pcbFile": "cases/case2-violations/pcb/PCB1.epcb2",
     "pcbCount": 1,
-    "byteLength": 7957
+    "byteLength": 8087
   },
   "process": {
     "profile": "standard",
@@ -130,7 +130,8 @@
         "nets": [
           "VCC",
           "SIG"
-        ]
+        ],
+        "netKnown": true
       }
     }
   ]

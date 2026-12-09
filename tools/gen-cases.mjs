@@ -20,10 +20,26 @@ let ticket = 400;
 const line = (type, id, payload) =>
   `{"type":"${type}","ticket":${(ticket += 1)},"id":${JSON.stringify(id)}}||${JSON.stringify(payload)}|\n`;
 
-/** 板框：左下角 (0,0)，宽 w、高 h（mm） */
+/**
+ * 板框：左下角 (0,0)，宽 w、高 h（mm）
+ *
+ * ⚠️ 真实格式（2026-12-09 用 pcb_PrimitivePolyline 在 EDA 4.1.126 实测）：
+ *   type 是 POLY（不是 BOARD），path 是**平铺数组**（不是嵌套一层），
+ *   且除 path 外还有 10 个字段。旧实现写成 BOARD + 嵌套 path，是 EDA 打不开的原因之一。
+ *   见 docs/13_EDA画板实测.md §2 坑 3。
+ */
 const boardRecord = (w, h) =>
-  line('BOARD', 'BOARD', {
-    path: [[0, 0, 'L', toMil(w), 0, toMil(w), toMil(h), 0, toMil(h), 0, 0]],
+  line('POLY', 'board', {
+    partitionId: '',
+    groupId: 0,
+    netName: '',
+    layerId: 11, // BOARD_OUTLINE
+    width: 10,
+    path: [0, 0, 'L', toMil(w), 0, toMil(w), toMil(h), 0, toMil(h), 0, 0],
+    locked: false,
+    zIndex: -1,
+    specialColor: null,
+    polyType: 'NORMAL',
   });
 
 const padRecord = ({ num, net, x, y, w, h, hole, shape = 'ELLIPSE', layerId = 12, plated = true }) => {
