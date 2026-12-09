@@ -1,7 +1,53 @@
 {
   "name": "case2-violations",
-  "content": "DFM Guard 测试案例（由真实 EDA 输出生成，仅修改几何参数）",
-  "format": "folder",
+  "owner_uuid": "00000000000000000000000000000000",
+  "creator_uuid": "00000000000000000000000000000000",
+  "created_at": "2026-12-09 10:00:00",
+  "updated_at": "2026-12-09 10:00:00",
+  "modifier_uuid": "00000000000000000000000000000000",
+  "content": "DFM Guard 测试案例（纯文本生成，未依赖 EDA 客户端）",
+  "archive": false,
+  "cbb_project": 0,
+  "thumb": "",
+  "ticket": 1,
+  "g_ticket": 1,
   "boards": [],
-  "pcb_count": 1
+  "block_symbol_attrs_groups": {},
+  "default_sheet": "",
+  "branch_uuid": "",
+  "pcb_count": 1,
+  "format": "folder",
+  "profile": {
+    "boards": {
+      "6e50d9171d58aa4c": {
+        "uuid": "6e50d9171d58aa4c",
+        "title": "Board1",
+        "zIndex": 1
+      }
+    },
+    "schematics": {},
+    "sheets": {},
+    "pcbs": {
+      "817148e039cc5848": {
+        "uuid": "817148e039cc5848",
+        "title": "PCB1",
+        "board": "6e50d9171d58aa4c",
+        "parent_uuid": "",
+        "source": "",
+        "version": "1796747173068",
+        "updateTime": 1796747173068
+      }
+    },
+    "panels": {},
+    "blockSymbols": {},
+    "owner": {
+      "uuid": "00000000000000000000000000000000"
+    },
+    "simSchematics": {},
+    "simulations": {}
+  },
+  "config": {
+    "defaultSheet": "",
+    "settings": {}
+  }
 }

@@ -21,64 +21,77 @@
 ## 工作方式
 
 ```
-.eprj3 工程  ──►  EDA CLI（新会话，只读打开）
-                      │  Source API 读 PCB 源数据：走线/焊盘/过孔/铜区/板框/层叠/器件
-                      │  原生 DRC 结果
+.eprj3 工程  ──►  reader（默认纯文件读取，不起客户端、不登录）
+                      │  解析 pcb/*.epcb2：走线 / 焊盘 / 过孔 / 板框 / 丝印 / 覆铜
+                      │  源单位 mil → 中间模型统一 mm
                       ▼
-                 规则引擎（可配置 dfm.yaml）
-                      │  工艺能力库：嘉立创 1-2oz 常规 / 加价 档位
-                      │  规则：线宽线距 / 环宽 / 阻焊桥 / 丝印 / 板边 / 孤铜 / 器件间距
+                 规则引擎（工艺档位可切换）
+                      │  阈值：嘉立创 1oz/2oz · 绿油/白油 阻焊桥 · 线宽线距 · 环宽 · 丝印 · 板边
                       ▼
-              dfm-report.json  +  dfm-report.md
-                      │  每条：规则ID · 层 · 坐标 · 实测值 · 阈值 · 依据 · 修复建议
+              dfm-report.json（结构化）
+                      │  每条：规则ID · 层 · 坐标 · 实测值 · 阈值 · 依据链接 · 修复建议
                       ▼
-                 AI 解读层（多厂商可切换）
-                      │  按 P0/P1/P2 排序 → 人话版整改清单 → 可选修复补丁
-                      ▼
-              终端摘要 / Markdown 报告 / EDA 内高亮标记
+              终端摘要 / AI 解读层（多厂商可切换）
 ```
+
+为什么默认走文件而不是驱动客户端：`.eprj3` 是**文件夹化的行式 JSON**（实测见 `docs/06_CLI实测笔记.md`），
+直接读磁盘就能拿到全部图元。好处是评委 `clone` 下来就能跑、CI 能跑、也不需要嘉立创账号。
+`--data-source live`（走 EDA CLI / Source API）作为对照路径保留，用于验证文件解析结果。
+
+## 已实现规则（v1）
+
+| ID | 级别 | 规则 | 阈值来源 | 依据 |
+|---|---|---|---|---|
+| `DFM-W01` | P0 | 最小线宽 | 常规 0.09mm / 2oz 0.127mm | 官方工艺能力 |
+| `DFM-V01` | P0 | 过孔内径下限 | 0.15mm | 官方工艺能力 |
+| `DFM-V02` | P0 | 过孔环宽 | 0.05mm（单边） | 官方工艺能力 |
+| `DFM-R01` | P0 | 焊盘间距 / 阻焊桥 | 绿油 1oz 0.10 · 白/黑油 0.13 · 2oz 0.20 | 官方工艺能力 |
+| `DFM-S01` | P0/P1 | 丝印压焊盘 | 0.15mm（重叠即 P0） | 官方工艺能力（几何判定为估算） |
+| `DFM-S02` | P2 | 丝印字高 / 线宽 | 1.0mm / 0.15mm | 官方工艺能力 |
+| `DFM-E01` | P1/P0 | 铜到板边距离 | 0.20mm（越界即 P0） | 官方工艺能力 |
+
+几何判定里的估算项（文字外框按 `0.62×字号` 估算、板框按外接矩形）在 finding 里标 `evidence: heuristic`，
+不冒充官方规格。
 
 ## 安装
 
 ```bash
-# 1. 前置：嘉立创EDA专业版 >= 4.1.126，且已登录
-# 2. 安装本工具
 git clone https://github.com/<your-name>/eda-dfm-guard.git
 cd eda-dfm-guard
-npm install
-
-# 3. 自检：确认能检测到 EDA 客户端
-npx dfm-guard doctor
+# 无需 npm install —— 零运行时依赖，只要 Node 18+
+node -v
 ```
 
 ## 运行命令
 
 ```bash
-# 数据层自检：只读工程文件，打印板级模型摘要（不需要装 EDA）
-npx dfm-guard dump  "<工程目录或 .eprj3 文件>"
+# 数据层自检：只读工程文件，打印板级模型摘要
+node src/cli/index.mjs dump  cases/case2-violations
 
-# 检查一块板（默认使用常规工艺档位）
-npx dfm-guard check --project ./cases/case2-violations/board.eprj3
+# 检查一块板（默认 1oz + 绿油 + 常规档）
+node src/cli/index.mjs check cases/case2-violations
 
-# 指定工艺档位与铜厚
-npx dfm-guard check --project ./board.eprj3 --process standard --copper 2oz
+# 指定工艺档位
+node src/cli/index.mjs check cases/case2-violations --copper 2 --solder-mask white
 
-# 输出 Markdown 报告并生成 AI 整改清单
-npx dfm-guard check --project ./board.eprj3 --format md --ai minimax
+# 结构化输出（CI / 快照 / 给 Agent 消费）
+node src/cli/index.mjs check cases/case2-violations --json
 
-# 作为 MCP 服务提供给任意 Agent
-npx dfm-guard mcp --stdio
+# 重新生成案例工程 / 跑全部断言
+node tools/gen-cases.mjs && node --test test/*.test.mjs
 ```
+
+退出码：`0` 无 P0 / `1` 有 P0 / `2` 用法或读取错误。
 
 ## 可运行测试案例
 
-三个案例都自带工程文件与预期结果，评委无需打板即可复现。详细预期见 [`cases/README.md`](cases/README.md)。
+三个案例都自带工程文件与预期快照，评委无需打板即可复现。详细说明见 [`cases/README.md`](cases/README.md)，快照见 `cases/expected/`。
 
-| 案例 | 输入 | 运行命令 | 预期结果 |
+| 案例 | 输入 | 运行命令 | 实测结果 |
 |---|---|---|---|
-| case1 干净板 | `cases/case1-clean/board.eprj3` | `npx dfm-guard check --project ./cases/case1-clean/board.eprj3` | P0 = 0，退出码 0，报告结论 `PASS` |
-| case2 三类违规 | `cases/case2-violations/board.eprj3` | `npx dfm-guard check --project ./cases/case2-violations/board.eprj3` | 精确命中 3 条 P0：`DFM-W01` 线宽、`DFM-V01` 过孔环宽、`DFM-S01` 丝印压焊盘，坐标误差 < 0.1mm，退出码 1 |
-| case3 参数化改版 | 同 case2 工程 | `npx dfm-guard check --project ./cases/case2-violations/board.eprj3 --copper 1oz --process economy` | P0 从 3 条变为 5 条（新增 `DFM-C01` 铜厚载流、`DFM-R01` 阻焊桥），证明规则随工艺档位联动 |
+| case1 干净板 | `cases/case1-clean` | `node src/cli/index.mjs check cases/case1-clean` | `PASS` P0=0，退出码 0 |
+| case2 三类违规 | `cases/case2-violations` | `node src/cli/index.mjs check cases/case2-violations` | `FAIL` P0=3，恰命中 `{DFM-S01, DFM-V02, DFM-W01}`，退出码 1 |
+| case3 参数化改版 | 同 case2 | 加 `--copper 2 --solder-mask white` | `FAIL` P0=4，新增 `DFM-R01`（焊盘间距 0.18mm < 0.20mm） |
 
 ## 模型兼容性（实测记录）
 
@@ -93,12 +106,14 @@ npx dfm-guard mcp --stdio
 
 ## 已实现的边界
 
-- ✅ 读取 `.eprj3` 工程的 PCB 源数据（只读，不修改用户工程）
-- ✅ 输出结构化 JSON + Markdown 双格式报告
-- ✅ 规则阈值可配置，支持常规/加价工艺档位切换
-- ⚠️ 不做 Gerber 解析，只读工程的源数据，不分析已导出的制造文件
-- ⚠️ 叠层阻抗、SI/PI 不在范围
-- ⚠️ 温升、载流能力按经验公式估算，标注为"待样机验证"
+- ✅ 读取 `.eprj3` 工程的 PCB 源数据（只读，不修改用户工程，不启动客户端）
+- ✅ 源单位 mil → mm 统一换算（`.epcb2` 长度单位是 mil，见 `docs/07_源格式与单位.md`）
+- ✅ 7 条规则，支持 1oz/2oz、绿油/白油/黑油 工艺档位切换
+- ✅ 结构化 JSON 报告 + 退出码，可直接进 CI
+- ⚠️ 文字外框是估算（`0.62×字号`），丝印相关结论标 `heuristic`
+- ⚠️ 板边距离按板框外接矩形计算；异形板与内腔会偏保守，未做精确轮廓
+- ⚠️ 不做 Gerber 解析，不分析已导出的制造文件
+- ⚠️ 叠层阻抗、SI/PI、载流温升不在 v1 范围
 
 ## 项目结构
 
@@ -110,10 +125,16 @@ eda-dfm-guard/
 │   ├── 01_需求与设计规范.md
 │   ├── 02_实现步骤.md
 │   ├── 03_工具与接口.md
-│   └── 04_模型兼容性矩阵.md
-├── cases/                 三个可运行测试案例
-├── src/                   工具源码
-└── reports/               历史检查报告样本
+│   ├── 04_模型兼容性矩阵.md
+│   ├── 06_CLI实测笔记.md
+│   └── 07_源格式与单位.md    .epcb2 记录结构、字段、单位陷阱
+├── src/
+│   ├── reader/            epcb2 解析 · 单位换算 · 几何 · 中间模型 · 工程装载
+│   ├── rules/             7 条 DFM 规则 + 工艺档位
+│   └── cli/               dump / check
+├── tools/gen-cases.mjs    纯文本生成案例工程（不依赖 EDA）
+├── cases/                 三个可运行案例 + expected 快照
+└── test/                  11 条单测（含三案例断言）
 ```
 
 ## 参赛声明

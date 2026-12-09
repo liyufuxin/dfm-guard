@@ -2,20 +2,89 @@
  * DFM 规则集（v1，几何类先行）。
  * 每条规则签名统一：check(model, profile) -> Finding[]
  * severity: P0 做不出来/必然加价 · P1 大概率降级 · P2 提示
- * evidence: 'spec' 来自嘉立创公开工艺文档 · 'heuristic' 工程经验
+ * evidence: 'spec' 来自嘉立创公开工艺文档 · 'heuristic' 工程经验/几何估算
  */
+import { rectGap, segmentToBoxDistance, round } from '../reader/geometry.mjs';
+
+/** 基础档：FR4、1oz、绿油、常规工艺 */
 export const DEFAULT_PROFILE = {
   name: 'standard',
   copperOz: 1,
   solderMask: 'green',
-  minTrackWidth: 0.09, // mm，3.5mil，官方客服答复的 FR4 多层常规档
+  minTrackWidth: 0.09, // mm，3.5mil
   minTrackSpacing: 0.09,
   minViaHole: 0.15,
   minViaDia: 0.25,
   minViaAnnulus: 0.05,
+  silkToPad: 0.15, // 丝印到露铜焊盘
+  minSilkFontSize: 1.0,
+  minSilkStroke: 0.15,
+  copperToEdge: 0.2, // 锣边到铜
 };
 
-const round = (n) => Math.round(n * 1000) / 1000;
+const MASK_BRIDGE_BASE = 0.1; // 绿油 1oz
+const MASK_BRIDGE_COLOR = { green: 0.1, blue: 0.1, red: 0.1, white: 0.13, black: 0.13 };
+const MASK_BRIDGE_2OZ = 0.2;
+
+/** 阻焊桥下限：随油色与铜厚变化，取最严的一条 */
+export function maskBridgeMin(profile) {
+  const color = MASK_BRIDGE_COLOR[profile.solderMask] ?? MASK_BRIDGE_BASE;
+  const copper = profile.copperOz >= 2 ? MASK_BRIDGE_2OZ : MASK_BRIDGE_BASE;
+  return Math.max(color, copper);
+}
+
+/** 工艺档位组合，供 CLI 的 --process / --copper / --solder-mask 拼装 */
+export function makeProfile({ copperOz = 1, solderMask = 'green', name } = {}) {
+  const p = { ...DEFAULT_PROFILE, copperOz: Number(copperOz), solderMask };
+  if (copperOz >= 2) {
+    // 2oz 对细线与过孔更严：官方加价档也不建议 <0.15mm 走线
+    p.minTrackWidth = 0.127;
+    p.minTrackSpacing = 0.127;
+  }
+  p.name = name || `${copperOz}oz-${solderMask}`;
+  return p;
+}
+
+const refs = {
+  capability: 'https://www.jlc.com/portal/appointCapability.html',
+  tech: 'https://www.jlc.com/portal/vtechnology.html',
+  via: 'http://jlc.com/portal/q6i48279.html',
+};
+
+function finding(rule, profile, extra) {
+  return {
+    ruleId: rule.id,
+    severity: extra.severity || rule.severity,
+    evidence: extra.evidence || rule.evidence,
+    layer: extra.layer || null,
+    location: { x: round(extra.x, 3), y: round(extra.y, 3), unit: 'mm' },
+    measured: { value: round(extra.measured, 4), unit: 'mm' },
+    threshold: { min: extra.min, unit: 'mm', profile: profile.name },
+    message: extra.message,
+    suggestion: extra.suggestion,
+    ref: rule.ref,
+    ...(extra.meta || {}),
+  };
+}
+
+/** 找出铜皮上距离最近的一对不同网络焊盘（用于阻焊桥与间距规则） */
+export function closestPadPair(model) {
+  const pads = model.pads.filter((p) => p.box);
+  let best = null;
+  for (let i = 0; i < pads.length; i += 1) {
+    for (let j = i + 1; j < pads.length; j += 1) {
+      const a = pads[i];
+      const b = pads[j];
+      // 层不相交则跳过：多层焊盘同时出现在正反面
+      const shareLayer = a.through || b.through || a.layerId === b.layerId;
+      if (!shareLayer) continue;
+      if (a.net && b.net && a.net === b.net) continue;
+      const gap = rectGap(a.box, b.box);
+      if (!best || gap < best.gap) best = { a, b, gap };
+    }
+  }
+  return best;
+}
 
 export const rules = [
   {
@@ -23,24 +92,23 @@ export const rules = [
     severity: 'P0',
     evidence: 'spec',
     title: '最小线宽',
-    ref: 'https://www.jlc.com/portal/vtechnology.html',
+    ref: refs.tech,
     check(model, profile) {
       const out = [];
       for (const t of model.tracks) {
         if (!Number.isFinite(t.width)) continue;
         if (t.width < profile.minTrackWidth) {
-          out.push({
-            ruleId: 'DFM-W01',
-            severity: 'P0',
-            evidence: 'spec',
-            layer: t.layer,
-            location: { x: round(t.x1), y: round(t.y1), unit: 'mm' },
-            measured: { value: t.width, unit: 'mm' },
-            threshold: { min: profile.minTrackWidth, unit: 'mm', profile: profile.name },
-            message: `走线宽度 ${t.width}mm 低于常规档 ${profile.minTrackWidth}mm`,
-            suggestion: `该段加宽至 ${profile.minTrackWidth}mm 以上（推荐 0.15mm），或改走内层`,
-            ref: this.ref,
-          });
+          out.push(
+            finding(this, profile, {
+              layer: t.layer,
+              x: t.x1,
+              y: t.y1,
+              measured: t.width,
+              min: profile.minTrackWidth,
+              message: `走线宽度 ${round(t.width, 3)}mm 低于 ${profile.name} 档下限 ${profile.minTrackWidth}mm`,
+              suggestion: `该段加宽至 ${profile.minTrackWidth}mm 以上（推荐 0.15mm），或改走内层`,
+            })
+          );
         }
       }
       return out;
@@ -51,23 +119,22 @@ export const rules = [
     severity: 'P0',
     evidence: 'spec',
     title: '过孔内径下限',
-    ref: 'http://jlc.com/portal/q6i48279.html',
+    ref: refs.via,
     check(model, profile) {
       const out = [];
       for (const v of model.vias) {
         if (v.hole < profile.minViaHole) {
-          out.push({
-            ruleId: 'DFM-V01',
-            severity: 'P0',
-            evidence: 'spec',
-            layer: 'VIA',
-            location: { x: round(v.x), y: round(v.y), unit: 'mm' },
-            measured: { value: v.hole, unit: 'mm' },
-            threshold: { min: profile.minViaHole, unit: 'mm', profile: profile.name },
-            message: `过孔内径 ${v.hole}mm 小于工艺下限 ${profile.minViaHole}mm`,
-            suggestion: '内径放大到 0.15mm 以上，或改用盘中孔工艺',
-            ref: this.ref,
-          });
+          out.push(
+            finding(this, profile, {
+              layer: 'VIA',
+              x: v.x,
+              y: v.y,
+              measured: v.hole,
+              min: profile.minViaHole,
+              message: `过孔内径 ${round(v.hole, 3)}mm 小于工艺下限 ${profile.minViaHole}mm`,
+              suggestion: '内径放大到 0.15mm 以上，或改用盘中孔工艺',
+            })
+          );
         }
       }
       return out;
@@ -78,30 +145,208 @@ export const rules = [
     severity: 'P0',
     evidence: 'spec',
     title: '过孔环宽',
-    ref: 'http://jlc.com/portal/q6i48279.html',
+    ref: refs.via,
     check(model, profile) {
       const out = [];
       for (const v of model.vias) {
         if (!Number.isFinite(v.annulus)) continue;
         if (v.annulus < profile.minViaAnnulus) {
-          out.push({
-            ruleId: 'DFM-V02',
-            severity: 'P0',
-            evidence: 'spec',
-            layer: 'VIA',
-            location: { x: round(v.x), y: round(v.y), unit: 'mm' },
-            measured: { value: round(v.annulus), unit: 'mm' },
-            threshold: { min: profile.minViaAnnulus, unit: 'mm', profile: profile.name },
-            message: `过孔环宽仅 ${round(v.annulus)}mm（外径 ${v.dia} / 内径 ${v.hole}），钻孔对位公差一偏就破环`,
-            suggestion: `外径至少放大到 ${round(v.hole + 2 * profile.minViaAnnulus)}mm`,
-            ref: this.ref,
-          });
+          out.push(
+            finding(this, profile, {
+              layer: 'VIA',
+              x: v.x,
+              y: v.y,
+              measured: v.annulus,
+              min: profile.minViaAnnulus,
+              message: `过孔环宽仅 ${round(v.annulus, 3)}mm（外径 ${round(v.dia, 3)} / 内径 ${round(v.hole, 3)}），钻孔对位一偏就破环`,
+              suggestion: `外径至少放大到 ${round(v.hole + 2 * profile.minViaAnnulus, 3)}mm`,
+            })
+          );
         }
       }
       return out;
     },
   },
+  {
+    id: 'DFM-R01',
+    severity: 'P0',
+    evidence: 'spec',
+    title: '焊盘间距（阻焊桥）',
+    ref: refs.capability,
+    check(model, profile) {
+      const min = maskBridgeMin(profile);
+      const pair = closestPadPair(model);
+      if (!pair || pair.gap >= min) return [];
+      const { a, b, gap } = pair;
+      return [
+        finding(this, profile, {
+          layer: a.layer,
+          x: (a.box.cx + b.box.cx) / 2,
+          y: (a.box.cy + b.box.cy) / 2,
+          measured: Math.max(gap, 0),
+          min,
+          message:
+            gap < 0
+              ? `焊盘 ${a.num}(${a.net}) 与 ${b.num}(${b.net}) 在 ${profile.name} 档重叠 ${round(-gap, 3)}mm，阻焊无法分开`
+              : `焊盘 ${a.num}(${a.net}) 与 ${b.num}(${b.net}) 间距 ${round(gap, 3)}mm，低于 ${profile.solderMask} 油 / ${profile.copperOz}oz 的阻焊桥下限 ${min}mm`,
+          suggestion:
+            profile.copperOz >= 2 || profile.solderMask === 'white' || profile.solderMask === 'black'
+              ? '拉开焊盘或缩小焊盘；也可改回 1oz + 绿油，或申请阻焊桥加严工艺'
+              : '焊盘中心距加大 0.15mm 以上，或缩小焊盘宽度',
+          meta: { meta: { pads: [a.num, b.num], nets: [a.net, b.net] } },
+        }),
+      ];
+    },
+  },
+  {
+    id: 'DFM-S01',
+    severity: 'P0',
+    evidence: 'spec',
+    title: '丝印压焊盘 / 开窗',
+    ref: refs.capability,
+    check(model, profile) {
+      const out = [];
+      const silkLayers = new Set([3, 4]);
+      for (const t of model.texts) {
+        if (!silkLayers.has(t.layerId) || !t.box) continue;
+        for (const p of model.pads) {
+          if (!p.box) continue;
+          const sameSide = p.through || (t.layerId === 3 ? p.layerId === 1 : p.layerId === 2);
+          if (!sameSide) continue;
+          const gap = rectGap(t.box, p.box);
+          if (gap >= profile.silkToPad) continue;
+          out.push(
+            finding(this, profile, {
+              severity: gap < 0 ? 'P0' : 'P1',
+              evidence: 'heuristic',
+              layer: t.layer,
+              x: t.box.cx,
+              y: t.box.cy,
+              measured: Math.max(gap, 0),
+              min: profile.silkToPad,
+              message:
+                gap < 0
+                  ? `丝印「${t.text}」压住焊盘 ${p.num}，开窗处丝印会被擦除或残留成白斑`
+                  : `丝印「${t.text}」距焊盘 ${p.num} 仅 ${round(gap, 3)}mm，低于 ${profile.silkToPad}mm`,
+              suggestion: '把丝印移出焊盘 0.15mm 以上；位号优先放到器件外侧',
+              meta: { meta: { pad: p.num, text: t.text } },
+            })
+          );
+          break; // 同一个文字只报最严重的一处，避免刷屏
+        }
+      }
+      return out;
+    },
+  },
+  {
+    id: 'DFM-S02',
+    severity: 'P2',
+    evidence: 'spec',
+    title: '丝印可辨识度（字高 / 线宽）',
+    ref: refs.capability,
+    check(model, profile) {
+      const out = [];
+      for (const t of model.texts) {
+        if (![3, 4].includes(t.layerId)) continue;
+        const tooSmall = t.fontSize < profile.minSilkFontSize;
+        const tooThin = t.strokeWidth < profile.minSilkStroke;
+        if (!tooSmall && !tooThin) continue;
+        out.push(
+          finding(this, profile, {
+            layer: t.layer,
+            x: t.x,
+            y: t.y,
+            measured: tooSmall ? t.fontSize : t.strokeWidth,
+            min: tooSmall ? profile.minSilkFontSize : profile.minSilkStroke,
+            message: tooSmall
+              ? `丝印「${t.text}」字高 ${round(t.fontSize, 3)}mm 小于 ${profile.minSilkFontSize}mm，印出来糊`
+              : `丝印「${t.text}」线宽 ${round(t.strokeWidth, 3)}mm 小于 ${profile.minSilkStroke}mm，易断线`,
+            suggestion: tooSmall ? '字高放大到 1mm 以上' : '线宽加到 0.15mm 以上',
+            meta: { meta: { text: t.text } },
+          })
+        );
+      }
+      return out;
+    },
+  },
+  {
+    id: 'DFM-E01',
+    severity: 'P1',
+    evidence: 'spec',
+    title: '铜到板边距离',
+    ref: refs.capability,
+    check(model, profile) {
+      const outline = model.outline.box;
+      if (!outline) return [];
+      const out = [];
+      const edgeBoxes = edgeBands(outline);
+      for (const p of model.pads) {
+        if (!p.box) continue;
+        const d = minDistanceToEdges(p.box, edgeBoxes);
+        if (d >= profile.copperToEdge) continue;
+        out.push(
+          finding(this, profile, {
+            severity: d < 0 ? 'P0' : 'P1',
+            layer: p.layer,
+            x: p.box.cx,
+            y: p.box.cy,
+            measured: Math.max(d, 0),
+            min: profile.copperToEdge,
+            message:
+              d < 0
+                ? `焊盘 ${p.num} 超出板框 ${round(-d, 3)}mm，铣边会切到铜`
+                : `焊盘 ${p.num} 距板边仅 ${round(d, 3)}mm，低于 ${profile.copperToEdge}mm`,
+            suggestion: '焊盘整体内移，保证铜到铣边 ≥0.2mm；拼板 V 割处需 ≥0.4mm',
+            meta: { meta: { pad: p.num } },
+          })
+        );
+      }
+      for (const t of model.tracks) {
+        const a = { x: t.x1, y: t.y1 };
+        const b = { x: t.x2, y: t.y2 };
+        const d = minDistanceToEdges(
+          { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) },
+          edgeBoxes
+        );
+        const copperEdge = d - t.width / 2;
+        if (copperEdge >= profile.copperToEdge) continue;
+        out.push(
+          finding(this, profile, {
+            severity: copperEdge < 0 ? 'P0' : 'P1',
+            layer: t.layer,
+            x: t.x1,
+            y: t.y1,
+            measured: Math.max(copperEdge, 0),
+            min: profile.copperToEdge,
+            message: `走线铜皮距板边 ${round(Math.max(copperEdge, 0), 3)}mm，低于 ${profile.copperToEdge}mm`,
+            suggestion: '走线内移或缩短，避免铣边露铜',
+          })
+        );
+      }
+      return out;
+    },
+  },
 ];
+
+/** 板框四条边附近的窄带矩形，用于「到板边距离」计算 */
+function edgeBands(box) {
+  const pad = 5;
+  return [
+    { x: box.x - pad, y: box.y - pad, w: box.w + pad * 2, h: pad }, // 下
+    { x: box.x - pad, y: box.y + box.h, w: box.w + pad * 2, h: pad }, // 上
+    { x: box.x - pad, y: box.y, w: pad, h: box.h }, // 左
+    { x: box.x + box.w, y: box.y, w: pad, h: box.h }, // 右
+  ];
+}
+
+function minDistanceToEdges(target, bands) {
+  let best = Infinity;
+  for (const band of bands) {
+    const g = rectGap(target, band);
+    if (g < best) best = g;
+  }
+  return best;
+}
 
 export function runRules(model, profile = DEFAULT_PROFILE) {
   const findings = [];
@@ -116,3 +361,5 @@ export function runRules(model, profile = DEFAULT_PROFILE) {
     summary: { ...count, total: findings.length, verdict: count.P0 > 0 ? 'FAIL' : 'PASS' },
   };
 }
+
+export { segmentToBoxDistance };

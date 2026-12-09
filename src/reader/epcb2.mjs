@@ -50,9 +50,13 @@ export const RECORD_TYPES = {
   LINE: 'LINE',
   VIA: 'VIA',
   PAD: 'PAD',
-  PRIMITIVE: 'PRIMITIVE',
-  POLYLINE: 'POLYLINE',
+  STRING: 'STRING',
+  BOARD: 'BOARD',
+  POLYLINE: 'POLY',
   POUR: 'POUR',
+  FILL: 'FILL',
+  REGION: 'REGION',
+  PRIMITIVE: 'PRIMITIVE',
   COMPONENT: 'COMPONENT',
   NET: 'NET',
   RULE: 'RULE',
@@ -61,14 +65,27 @@ export const RECORD_TYPES = {
   META: 'META',
 };
 
-/** 嘉立创层 ID（实测 EPCB_LayerId） */
+/** 嘉立创层号（实测 ELayerCode，数值即文件里的 layerId） */
 export const LAYER = {
   TOP: 1,
   BOTTOM: 2,
-  TOP_SILKSCREEN: 3,
-  BOTTOM_SILKSCREEN: 4,
-  BOARD_OUTLINE: 11,
+  TOP_SILK: 3,
+  BOTTOM_SILK: 4,
+  TOP_SOLDER: 5,
+  BOTTOM_SOLDER: 6,
+  TOP_PASTE: 7,
+  BOTTOM_PASTE: 8,
+  TOP_ASSEMBLY: 9,
+  BOTTOM_ASSEMBLY: 10,
+  OUTLINE: 11,
+  MULTI: 12,
+  DOCUMENT: 13,
+  HOLE: 47,
+  BOARD: 1006,
 };
+
+/** 兼容旧名 */
+export const LAYER_ALIAS = { BOARD_OUTLINE: 11, TOP_SILKSCREEN: 3, BOTTOM_SILKSCREEN: 4 };
 
 export function layerName(id) {
   const hit = Object.entries(LAYER).find(([, v]) => v === id);

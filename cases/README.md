@@ -1,47 +1,62 @@
 # 可运行测试案例
 
-三个案例全部自建，不含第三方版权工程。评委 clone 后无需打板、无需硬件即可复现。
+三个案例全部自建，不含第三方版权工程。**零依赖复现**：只需 Node 18+，不需要安装 EDA 客户端、不需要 `npm install`、不需要打板。
 
-## case1 · 干净板（期望 PASS）
+案例工程由 [`tools/gen-cases.mjs`](../tools/gen-cases.mjs) 纯文本生成（源文件单位 mil，脚本入参用 mm）。这样做的原因：
+1. 违规点是**可读的 diff**，评审不必猜"哪里被改坏了"；
+2. 可以在 CI 里重跑生成 + 断言，不依赖任何 GUI；
+3. 两块板（clean / violations）几何完全同源，只有埋点开关不同。
 
-- **工程**：`case1-clean/` —— 由真实 EDA 输出生成，仅把两处埋点参数改为合规值
+```bash
+node tools/gen-cases.mjs          # 重新生成案例工程
+node --test test/*.test.mjs       # 11 条单测 + 三案例断言
+```
+
+## case1 · 干净板（PASS）
+
+- **工程**：`case1-clean/` —— 60×40mm 双层板，2 个直插焊盘、4 个贴片焊盘、5 段走线、2 个过孔、1 块 GND 覆铜、2 处丝印
 - **命令**：
   ```bash
   node src/cli/index.mjs check cases/case1-clean
   ```
-- **实测结果**：`PASS`，`P0=0`，退出码 `0`
-- **验证点**：证明工具不会为了"显得有用"而误报。
+- **实测结果**：`PASS`，`P0=0 P1=0 P2=0`，退出码 `0`
+- **验证点**：证明工具不会为了"显得有用"而误报。板上有 0.18mm 焊盘间距（1oz 绿油下合规），工具必须不报。
 
-## case2 · 三类违规（期望精确命中）
+## case2 · 三类违规（精确命中）
 
-- **工程**：`case2-violations/` —— 真实 EDA 输出，保留三处埋点
-  | 埋点 | 位置（mm） | 参数 | 期望命中规则 | 实测 |
+- **工程**：`case2-violations/` —— 与 case1 同源，打开三处埋点
+
+  | 埋点 | 位置（mm） | 参数 | 命中规则 | 实测 |
   |---|---|---|---|---|
-  | 细线 | (10, 26) | 走线宽 0.076mm | `DFM-W01` P0 | ✅ 坐标一致 |
-  | 破环过孔 | (24, 34) | 内径 0.3 / 外径 0.34 → 环宽 0.02mm | `DFM-V02` P0 | ✅ 坐标一致 |
-  | 丝印压焊盘 | — | 未生成 | `DFM-S01` P0 | ⬜ 待 W3 实现 |
+  | 细线 | (44, 26) | 走线宽 0.076mm < 0.09mm | `DFM-W01` P0 | ✅ |
+  | 破环过孔 | (44, 30) | 内径 0.3 / 外径 0.34 → 环宽 0.02mm | `DFM-V02` P0 | ✅ |
+  | 丝印压焊盘 | (13.2, 20) | 文字「TP1」压进 R1 焊盘 0.6mm | `DFM-S01` P0 | ✅ |
+
 - **命令**：
   ```bash
   node src/cli/index.mjs check cases/case2-violations
   ```
-- **实测结果**：`FAIL`，`P0=2`，退出码 `1`，命中规则恰为 `{DFM-W01, DFM-V02}`
+- **实测结果**：`FAIL`，`P0=3`，退出码 `1`，命中规则集合恰为 `{DFM-S01, DFM-V02, DFM-W01}`（无多余、无遗漏）
 - **验证点**：不漏报、不误报、坐标准确——这是工具是否可信的分界线。
 
-## case3 · 参数化改版（期望规则联动）
+## case3 · 参数化改版（规则随工艺联动）
 
-- **工程**：复用 `case2-violations/`
-- **目标**：`--copper 2oz --solder-mask white --process economy` 下 P0 由 2 条增至 4 条（新增 `DFM-R01` 阻焊桥两条）
-- **状态**：⬜ **待实现**——CLI 的工艺档位参数尚未接上（W3 完成 `DFM-R01` 后一并做）
+- **工程**：复用 `case2-violations/`，只改工艺参数
+- **命令**：
+  ```bash
+  node src/cli/index.mjs check cases/case2-violations --copper 2 --solder-mask white
+  ```
+- **实测结果**：`FAIL`，`P0=4`（在 case2 的 3 条之上新增 `DFM-R01`）
+  - 新增：`DFM-R01` 焊盘 5(SIG) 与 6(GND) 间距 **0.18mm** < 白油/2oz 阻焊桥下限 **0.20mm**
+  - 同一对焊盘在 1oz + 绿油（下限 0.10mm）下**不报** —— 这是本案例的核心证据
+  - 报告 `process` 段回显 `copperOz: 2, solderMask: "white", maskBridgeMin: 0.2, minTrackWidth: 0.127`
+- **验证点**：结论随工艺约束变化，而不是写死的常量。同一块板换个工艺档位，风险清单必须跟着变。
 
-## 一键复现
+## 快照
 
-```bash
-npm install
-npm run case:all     # 依次跑三个案例，比对 cases/expected/*.snapshot.json
-```
-
-CI 会在每次 push 时跑一遍（`.github/workflows/ci.yml`），快照不一致即失败。
+三案例的完整 JSON 输出保存在 `expected/`（`node src/cli/index.mjs check <case> --json > expected/<case>.json` 生成）。
+CI 重跑后 diff 为空即通过。
 
 ## 新增案例的规矩
 
-新增案例必须同时提供：工程文件、`expected/` 快照、一段说明"为什么这个案例值得存在"。只加工程不加预期的不算案例。
+新增案例必须同时提供：工程、`expected/` 快照、一段说明"为什么这个案例值得存在"。只加工程不加预期的不算案例。

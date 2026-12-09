@@ -149,9 +149,12 @@ C:\Users\<user>\Documents\LCEDA-Pro\projects\<工程友好名>\<工程友好名>
 ```
 
 要点：
-- 单位 **mm**，层用数字 ID（TOP=1 / BOTTOM=2 / BOARD_OUTLINE=11，取自 `EPCB_LayerId`）。
+- 层用数字 ID（TOP=1 / BOTTOM=2 / TOP_SILK=3 / OUTLINE=11 / MULTI=12 / HOLE=47，取自 `ELayerCode`）。
 - 环宽要自己算：`(viaDiameter - holeDiameter) / 2`，文件里没有现成字段。
-- 一个 159 行的板子共 24 种记录类型（`LAYER` 60 条、`PRIMITIVE` 53 条、`RULE` 16 条…），几何只关心 `LINE/VIA/PAD/POLYLINE/POUR`。
+- 一个 159 行的板子共 24 种记录类型（`LAYER` 60 条、`PRIMITIVE` 53 条、`RULE` 16 条…），几何只关心 `LINE/VIA/PAD/STRING/BOARD/POUR`。
+- ⚠️ **单位更正（2026-12-09）**：早期笔记写"单位 mm"是错的。按客户端自带格式文档 `TPcbBase`，
+  源文件长度单位是 **mil**（`"width":10` = 0.254mm），模型层已统一 `×0.0254` 换算。
+  详见 [`07_源格式与单位.md`](07_源格式与单位.md)。这条错误会让人把 0.254mm 读成 0.254，必须改。
 
 ### 端到端验证（这就是 W2 的验收）
 
@@ -168,3 +171,33 @@ node src/cli/index.mjs check "$P"   # P0=2（DFM-W01 @(10,26) · DFM-V02 @(24,34
 `eda.pcb_PrimitiveVia.create(net, x, y, holeDiameter, viaDiameter)`，再 `eda.pcb_Document.save()`。
 **前提：必须先用 `eda.dmt_EditorControl.openDocument(pcbUuid)` 激活 PCB 文档**，否则报
 `Cannot read properties of null (reading 'primitiveId')`——这是最容易踩的坑。
+
+---
+
+## 10. W3（2026-12-09 上午）：格式文档是最好的老师
+
+`lceda-pro.exe doc format` 这个命名空间**不是** API 文档，而是 `.eprj3` 文件的**逐字段格式说明书**，
+199 个类型，每个字段都写了单位、取值域、写盘/读盘的换算，以及一堆"这里有个坑"。
+
+用它补齐了 W2 阶段只能靠猜的字段：
+
+| 之前 | 现在（来自 `doc format`） |
+|---|---|
+| 以为单位是 mm | **mil**，`TPcbBase` 明确写了，还提醒"别把内部像素值当格式值写" |
+| 不知道焊盘外形怎么存 | `defaultPad` 是 `TPadDef` 四变体（ELLIPSE/RECT/OVAL/POLYGON），`hole` 是 `THoleDef` 且**不是独立记录** |
+| 板框只用 `POLY` | 新格式是 `BOARD` 记录，`path` 为**复杂多边形**（单多边形数组，首个子路径是外轮廓） |
+| 不知道 `PAD.layerId` 取值 | 封闭三选一：1 / 2 / 12，与 `LINE` 的任意层号不同 |
+| 丝印字段不清 | `STRING{x,y,text,fontSize,strokeWidth,origin,angle,mirror}`，`bold/italic` 是死字段（恒为 0） |
+
+### 手写工程没能被客户端打开（如实记录）
+
+用 `tools/gen-cases.mjs` 纯文本生成 `.epcb2` + 完整 `.eprj3`（含 `profile.pcbs` 登记、uuid 对齐 DOCHEAD）：
+
+- `open --path` 返回 `ok:true`
+- 但 `dmt_Pcb.getAllPcbsInfo()` 返回空数组，`pcb_PrimitivePad.getAllPrimitiveId()` 报
+  `Cannot read properties of null (reading 'map')`
+- 把生成的 `.epcb2` 换进**一个原本正常可打开**的工程，同样读不到 PCB
+
+判断：客户端对工程还有盘外初始化要求（`eprj3-intro.md`、文档 ticket 序列、内部缓存之一）。
+这条**不影响工具价值**（工具自己解析源文件），但会在案例定位上说清楚：
+案例是"规则引擎的可复现输入"，不是"EDA 可打开工程"。
