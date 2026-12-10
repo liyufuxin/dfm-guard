@@ -1,6 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildRequestBody, providerInfo, interpret, SYSTEM_PROMPT, PROVIDERS } from '../src/ai/interpret.mjs';
+import {
+  buildRequestBody,
+  buildAnthropicBody,
+  providerInfo,
+  interpret,
+  SYSTEM_PROMPT,
+  PROVIDERS,
+} from '../src/ai/interpret.mjs';
 import { buildReport } from '../src/core/report.mjs';
 
 const report = buildReport({ project: 'cases/case2-violations' });
@@ -64,6 +71,79 @@ test('正常返回时取 choices[0].message.content', async () => {
     const out = await interpret(report, { provider: 'deepseek', apiKey: 'test' });
     assert.equal(out.text, '整改清单');
     assert.equal(out.provider, 'deepseek');
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test('注册表覆盖 8 家，协议只有 openai / anthropic 两种', () => {
+  assert.equal(Object.keys(PROVIDERS).length, 8);
+  for (const [name, p] of Object.entries(PROVIDERS)) {
+    assert.ok(['openai', 'anthropic'].includes(p.api), `${name} 的 api 值非法`);
+    assert.ok(['CN', 'US'].includes(p.region), `${name} 的 region 值非法`);
+    assert.ok(p.baseUrl.startsWith('http'), name);
+    assert.ok(p.env.endsWith('_API_KEY'), name);
+  }
+  assert.equal(PROVIDERS.anthropic.api, 'anthropic');
+  // Google 的 OpenAI 兼容端点，路径必须以 /v1beta/openai 结尾，否则拼出来的 URL 是错的
+  assert.equal(PROVIDERS.gemini.api, 'openai');
+  assert.ok(PROVIDERS.gemini.baseUrl.endsWith('/v1beta/openai'));
+});
+
+test('Anthropic 请求体：system 是顶层字段，max_tokens 必填，messages 里没有 system', () => {
+  const body = buildAnthropicBody(report, { model: 'claude-x' });
+  assert.equal(body.model, 'claude-x');
+  assert.equal(typeof body.system, 'string');
+  assert.match(body.system, /禁止新增/);
+  assert.ok(body.max_tokens > 0);
+  assert.equal(body.messages.length, 1);
+  assert.ok(body.messages.every((m) => m.role !== 'system'));
+  for (const f of report.findings) assert.ok(body.messages[0].content.includes(f.ruleId));
+});
+
+test('Anthropic 走 /v1/messages：x-api-key + anthropic-version，不带 Bearer', async () => {
+  const original = globalThis.fetch;
+  let captured = null;
+  globalThis.fetch = async (url, init) => {
+    captured = { url, init };
+    return new Response(
+      JSON.stringify({
+        content: [
+          { type: 'text', text: '第一条' },
+          { type: 'tool_use', id: 'x' },
+          { type: 'text', text: '第二条' },
+        ],
+        usage: { input_tokens: 10, output_tokens: 20 },
+      }),
+      { status: 200 }
+    );
+  };
+  try {
+    const out = await interpret(report, { provider: 'anthropic', apiKey: 'sk-ant-test' });
+    assert.match(captured.url, /\/v1\/messages$/);
+    assert.equal(captured.init.headers['x-api-key'], 'sk-ant-test');
+    assert.equal(captured.init.headers['anthropic-version'], '2023-06-01');
+    assert.ok(!captured.init.headers.authorization, 'Anthropic 不应带 Bearer 头');
+    const body = JSON.parse(captured.init.body);
+    assert.equal(typeof body.system, 'string');
+    assert.ok(body.max_tokens > 0);
+    // 只拼 text 块，跳过 tool_use 之类
+    assert.equal(out.text, '第一条第二条');
+    assert.equal(out.model, 'claude-sonnet-4-20250514');
+    assert.equal(out.provider, 'anthropic');
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test('Anthropic 返回空 content 时报结构异常，不返回空字符串', async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ content: [] }), { status: 200 });
+  try {
+    await assert.rejects(
+      () => interpret(report, { provider: 'anthropic', apiKey: 'x' }),
+      /content\[\]\.text/
+    );
   } finally {
     globalThis.fetch = original;
   }

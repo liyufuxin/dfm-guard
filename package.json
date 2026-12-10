@@ -16,6 +16,7 @@
     "test": "node --test test/*.test.mjs",
     "demo": "node tools/demo.mjs",
     "compat": "node tools/run-compat.mjs",
+    "matrix": "node tools/gen-matrix.mjs",
     "ai": "node --env-file-if-exists=work/keys.env src/cli/index.mjs",
     "verify": "node --test test/*.test.mjs && node tools/demo.mjs",
     "hook": "node src/cli/index.mjs verify"

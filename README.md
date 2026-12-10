@@ -155,7 +155,7 @@ node tools/gen-cases.mjs && node --test test/*.test.mjs
 模型只做排序、解释、给改法，系统提示里明确禁止新增报告里没有的违规——否则幻觉会被当成工具结论。
 
 ```bash
-# 默认 DeepSeek，也可换 minimax / moonshot / zhipu / siliconflow / openai
+# 默认 DeepSeek，也可换 zhipu / siliconflow / moonshot / minimax / openai / anthropic / gemini
 export DEEPSEEK_API_KEY=sk-...
 node src/cli/index.mjs check cases/case2-violations --ai deepseek
 
@@ -163,9 +163,10 @@ node src/cli/index.mjs check cases/case2-violations --ai deepseek
 node src/cli/index.mjs check cases/case2-violations --ai siliconflow --ai-model Qwen/Qwen3.6-27B
 ```
 
-- 只走 OpenAI 兼容的 `/chat/completions`，换厂商 = 换 `baseUrl` + `model` + `key`
+- **两种协议覆盖 8 家**：OpenAI 兼容 `/chat/completions`（含 Google Gemini 的官方兼容端点）+ Anthropic 原生 `/v1/messages`。换厂商 = 换注册表一行，业务代码不感知
 - **没有 key 时明确报错并给出设置方法，不会伪造 AI 输出**——报告本身已是完整结论
-- 厂商注册表与实测记录见 `src/ai/interpret.mjs`、[`docs/04_模型兼容性矩阵.md`](docs/04_模型兼容性矩阵.md)
+- **横评表由脚本生成**，不手写数字：[`docs/15_模型横评.md`](docs/15_模型横评.md)。首行是规则引擎基线（4/4、0 虚构、1ms、0 token），下面才是各家模型——用来回答"既然规则引擎更准，为什么还要模型"
+- 厂商注册表见 `src/ai/interpret.mjs`，判定口径与返工记录见 [`docs/04_模型兼容性矩阵.md`](docs/04_模型兼容性矩阵.md)
 
 ## 外部验证钩子（External Verification Hook）
 

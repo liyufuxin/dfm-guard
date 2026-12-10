@@ -5,7 +5,8 @@
     "worst": 4,
     "total": 4,
     "halluc": false,
-    "pass": true
+    "pass": true,
+    "durationMs": 5236
   },
   {
     "provider": "zhipu",
@@ -13,7 +14,8 @@
     "worst": 4,
     "total": 4,
     "halluc": false,
-    "pass": true
+    "pass": true,
+    "durationMs": 3413
   },
   {
     "provider": "siliconflow",
@@ -21,6 +23,7 @@
     "worst": 4,
     "total": 4,
     "halluc": false,
-    "pass": true
+    "pass": true,
+    "durationMs": 102355
   }
 ]

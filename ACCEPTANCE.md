@@ -12,7 +12,7 @@
 | 4 | 输出可读 Markdown 报告 | 含规则ID / 坐标 / 实测值 / 阈值 / 依据 / 建议 | `reports/demo/case2-violations.md`（`--format md` 生成） | ✅ |
 | 5 | 规则随工艺档位联动 | 1oz→2oz、绿油→白油，P0 数量与内容变化 | case3：P0 由 3 增至 4，新增 `DFM-R01`（0.18 < 0.20） | ✅ |
 | 6 | 至少 3 个可运行测试案例 | 一条命令跑通，输出与预期一致 | `node tools/demo.mjs` → 3 个 DFM 场景 + 3 个声明核验场景全部落盘；案例说明 `cases/README.md` | ✅ |
-| 7 | AI 解读层可切换 ≥3 家模型厂商 | 同一案例在 3 家模型上实测通过并留日志 | **3/3 实测通过**：DeepSeek `deepseek-chat`、智谱 `glm-4-plus`、SiliconFlow `Qwen/Qwen3.6-27B`，各连续 3 次全中 4/4 条 P0、0 虚构，日志 `reports/compat/*-2026-12-10.jsonl` + `summary-2026-12-10.json`。判定与跑批：`src/ai/coverage.mjs`、`tools/run-compat.mjs`；口径见 `docs/04` §12-10 | ✅ 3/3 |
+| 7 | AI 解读层可切换 ≥3 家模型厂商 | 同一案例在 3 家模型上实测通过并留日志 | **3/3 实测通过，注册表 8 家**：DeepSeek `deepseek-chat`、智谱 `glm-4-plus`、SiliconFlow `Qwen/Qwen3.6-27B`，各连续 3 次全中 4/4 条 P0、0 虚构；另 5 家（OpenAI / Anthropic / Gemini / Moonshot / MiniMax）代码就绪、无 key **未实测**，表内标 `⬜` 不写成通过。证据：`reports/compat/*.jsonl`、[`docs/15_模型横评.md`](docs/15_模型横评.md)（脚本生成 + 单测防手改）。判定与跑批：`src/ai/coverage.mjs`、`tools/run-compat.mjs`；口径见 `docs/04` | ✅ 3/3 |
 | 8 | 可作为 MCP 服务被任意 Agent 调用 | stdio 握手 + tools/list + tools/call 全通（4 个工具） | `src/mcp/server.mjs`；`test/mcp.test.mjs`；`docs/03` 接入配置 | ✅ |
 | 9 | 异常可恢复（路径不存在/参数非法/无 key） | 演示每种异常的报错与恢复路径 | CLI 退出码 2 + 可操作报错；视频脚本 2:20 段落演示工艺切换导致结论变化 | ✅ |
 | 10 | 不产出 Gerber/制造文件，只在工程层工作 | 代码中无 Gerber 导出调用 | 全局检索无 `gerber`/`drill` 导出逻辑（仅文档提及"不做"） | ✅ |

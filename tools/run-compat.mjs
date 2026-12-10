@@ -59,6 +59,13 @@ const date = new Date().toISOString().slice(0, 10);
 const outDir = join(root, 'reports', 'compat');
 mkdirSync(outDir, { recursive: true });
 
+function median(nums) {
+  const s = [...nums].sort((a, b) => a - b);
+  if (!s.length) return null;
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2);
+}
+
 const rows = [];
 
 for (const provider of providers) {
@@ -68,9 +75,11 @@ for (const provider of providers) {
   writeFileSync(join(outDir, `${provider}-${date}.jsonl`), '', 'utf8');
   for (let i = 1; i <= 3; i += 1) {
     const startedAt = new Date().toISOString();
+    const t0 = Date.now();
     try {
       // 思考型模型（Qwen3.6-27B 实测约 70s）会超过 interpret 默认的 60s
       const out = await interpret(report, { provider, timeoutMs: 240000 });
+      const durationMs = Date.now() - t0;
       const cited = [...new Set(out.text.match(/DFM-[A-Z]\d\d/g) || [])];
       const hallucinated = cited.filter((id) => !known.has(id));
       const matched = scoreCoverage(p0, out.text);
@@ -80,6 +89,7 @@ for (const provider of providers) {
         model: out.model,
         run: i,
         startedAt,
+        durationMs,
         usage: out.usage || null,
         p0Total: p0.length,
         p0Covered: covered,
@@ -92,10 +102,10 @@ for (const provider of providers) {
       appendFileSync(join(outDir, `${provider}-${date}.jsonl`), `${JSON.stringify(rec)}\n`, 'utf8');
       const viaId = matched.filter((m) => m.how === 'ruleId').length;
       console.log(
-        `  ${provider} #${i}  P0 覆盖 ${covered.length}/${p0.length}（编号 ${viaId}·坐标 ${covered.length - viaId}）  引用 ${cited.length} 条  虚构 ${hallucinated.length} 条`
+        `  ${provider} #${i}  P0 覆盖 ${covered.length}/${p0.length}（编号 ${viaId}·坐标 ${covered.length - viaId}）  引用 ${cited.length} 条  虚构 ${hallucinated.length} 条  ${(durationMs / 1000).toFixed(1)}s`
       );
     } catch (e) {
-      const rec = { provider, run: i, startedAt, error: e.message.split('\n')[0] };
+      const rec = { provider, run: i, startedAt, durationMs: Date.now() - t0, error: e.message.split('\n')[0] };
       runs.push(rec);
       // 失败也要留证据：评审要看的是"为什么没过"，不是空白文件
       appendFileSync(join(outDir, `${provider}-${date}.jsonl`), `${JSON.stringify(rec)}\n`, 'utf8');
@@ -107,14 +117,23 @@ for (const provider of providers) {
   const worst = ok.length ? Math.min(...ok.map((r) => r.p0Covered.length)) : 0;
   const anyHalluc = runs.some((r) => (r.hallucinated || []).length > 0);
   const pass = ok.length === 3 && worst === p0.length && !anyHalluc;
-  rows.push({ provider, model: ok[0]?.model || '-', worst, total: p0.length, halluc: anyHalluc, pass });
+  rows.push({
+    provider,
+    model: ok[0]?.model || '-',
+    worst,
+    total: p0.length,
+    halluc: anyHalluc,
+    pass,
+    durationMs: ok.length ? median(ok.map((r) => r.durationMs || 0)) : null,
+  });
 }
 
 console.log('\n  ── 汇总（判定按最差一次）\n');
-console.log('  厂商        模型                       P0覆盖   虚构   结论');
+console.log('  厂商         模型                          P0覆盖   虚构   耗时      结论');
 for (const r of rows) {
+  const secs = r.durationMs == null ? '-' : `${(r.durationMs / 1000).toFixed(1)}s`;
   console.log(
-    `  ${r.provider.padEnd(11)} ${String(r.model).padEnd(26)} ${`${r.worst}/${r.total}`.padEnd(8)} ${(r.halluc ? '有' : '无').padEnd(6)} ${r.pass ? '通过' : '未通过'}`
+    `  ${r.provider.padEnd(12)} ${String(r.model).padEnd(28)} ${`${r.worst}/${r.total}`.padEnd(8)} ${(r.halluc ? '有' : '无').padEnd(6)} ${secs.padEnd(9)} ${r.pass ? '通过' : '未通过'}`
   );
 }
 console.log(`\n  原始日志：reports/compat/*-${date}.jsonl\n`);
