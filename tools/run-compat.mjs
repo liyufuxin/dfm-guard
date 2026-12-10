@@ -2,7 +2,7 @@
  * 模型兼容性实测跑批（ACCEPTANCE #7 的取数工具）。
  *
  * 判定标准照抄 docs/04：
- *   1. 输出包含全部 P0 的整改建议（按 ruleId 覆盖率算）
+ *   1. 输出包含全部 P0 的整改建议（覆盖判定见 src/ai/coverage.mjs）
  *   2. 不虚构违规（输出里出现的 ruleId 必须都在报告里）
  *   3. 连续 3 次，P0 覆盖数取最差一次
  *
@@ -16,6 +16,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildReport } from '../src/core/report.mjs';
 import { interpret, PROVIDERS, providerInfo } from '../src/ai/interpret.mjs';
+import { scoreCoverage } from '../src/ai/coverage.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 process.chdir(root);
@@ -63,13 +64,16 @@ const rows = [];
 for (const provider of providers) {
   const info = providerInfo(provider);
   const runs = [];
+  // 每次跑批覆盖当日上一轮记录，避免旧口径的结果混进证据文件
+  writeFileSync(join(outDir, `${provider}-${date}.jsonl`), '', 'utf8');
   for (let i = 1; i <= 3; i += 1) {
     const startedAt = new Date().toISOString();
     try {
       const out = await interpret(report, { provider });
       const cited = [...new Set(out.text.match(/DFM-[A-Z]\d\d/g) || [])];
       const hallucinated = cited.filter((id) => !known.has(id));
-      const covered = p0.filter((f) => out.text.includes(f.ruleId)).map((f) => f.ruleId);
+      const matched = scoreCoverage(p0, out.text);
+      const covered = matched.filter((m) => m.how).map((m) => m.ruleId);
       const rec = {
         provider,
         model: out.model,
@@ -78,18 +82,23 @@ for (const provider of providers) {
         usage: out.usage || null,
         p0Total: p0.length,
         p0Covered: covered,
+        p0Basis: matched,
         cited,
         hallucinated,
         text: out.text,
       };
       runs.push(rec);
       appendFileSync(join(outDir, `${provider}-${date}.jsonl`), `${JSON.stringify(rec)}\n`, 'utf8');
+      const viaId = matched.filter((m) => m.how === 'ruleId').length;
       console.log(
-        `  ${provider} #${i}  P0 覆盖 ${covered.length}/${p0.length}  引用 ${cited.length} 条  虚构 ${hallucinated.length} 条`
+        `  ${provider} #${i}  P0 覆盖 ${covered.length}/${p0.length}（编号 ${viaId}·坐标 ${covered.length - viaId}）  引用 ${cited.length} 条  虚构 ${hallucinated.length} 条`
       );
     } catch (e) {
-      runs.push({ provider, run: i, error: e.message });
-      console.log(`  ${provider} #${i}  失败：${e.message.split('\n')[0]}`);
+      const rec = { provider, run: i, startedAt, error: e.message.split('\n')[0] };
+      runs.push(rec);
+      // 失败也要留证据：评审要看的是"为什么没过"，不是空白文件
+      appendFileSync(join(outDir, `${provider}-${date}.jsonl`), `${JSON.stringify(rec)}\n`, 'utf8');
+      console.log(`  ${provider} #${i}  失败：${rec.error}`);
     }
   }
 

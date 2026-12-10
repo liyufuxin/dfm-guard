@@ -14,7 +14,7 @@ const PROVIDERS = {
   minimax: { baseUrl: 'https://api.minimax.chat/v1', model: 'MiniMax-Text-01', env: 'MINIMAX_API_KEY' },
   moonshot: { baseUrl: 'https://api.moonshot.cn/v1', model: 'moonshot-v1-8k', env: 'MOONSHOT_API_KEY' },
   zhipu: { baseUrl: 'https://open.bigmodel.cn/api/paas/v4', model: 'glm-4-plus', env: 'ZHIPU_API_KEY' },
-  siliconflow: { baseUrl: 'https://api.siliconflow.cn/v1', model: 'Qwen/Qwen2.5-72B-Instruct', env: 'SILICONFLOW_API_KEY' },
+  siliconflow: { baseUrl: 'https://api.siliconflow.cn/v1', model: 'Qwen/Qwen3.6-27B', env: 'SILICONFLOW_API_KEY' },
   openai: { baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini', env: 'OPENAI_API_KEY' },
 };
 

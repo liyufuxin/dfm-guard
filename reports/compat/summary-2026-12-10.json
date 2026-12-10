@@ -1,0 +1,10 @@
+[
+  {
+    "provider": "siliconflow",
+    "model": "-",
+    "worst": 0,
+    "total": 4,
+    "halluc": false,
+    "pass": false
+  }
+]

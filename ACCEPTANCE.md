@@ -12,7 +12,7 @@
 | 4 | 输出可读 Markdown 报告 | 含规则ID / 坐标 / 实测值 / 阈值 / 依据 / 建议 | `reports/demo/case2-violations.md`（`--format md` 生成） | ✅ |
 | 5 | 规则随工艺档位联动 | 1oz→2oz、绿油→白油，P0 数量与内容变化 | case3：P0 由 3 增至 4，新增 `DFM-R01`（0.18 < 0.20） | ✅ |
 | 6 | 至少 3 个可运行测试案例 | 一条命令跑通，输出与预期一致 | `node tools/demo.mjs` → 3 个 DFM 场景 + 3 个声明核验场景全部落盘；案例说明 `cases/README.md` | ✅ |
-| 7 | AI 解读层可切换 ≥3 家模型厂商 | 同一案例在 3 家模型上实测通过并留日志 | 链路与 6 家注册表就绪（`src/ai/interpret.mjs`），**缺 API key，实测未做**，`docs/04` 据实写"待测" | 🟡 待 key |
+| 7 | AI 解读层可切换 ≥3 家模型厂商 | 同一案例在 3 家模型上实测通过并留日志 | **2/3 实测通过**：DeepSeek `deepseek-chat`、智谱 `glm-4-plus`，各 3 次全中 4/4 条 P0、0 虚构，日志 `reports/compat/{deepseek,zhipu}-2026-12-10.jsonl`；SiliconFlow 因账户余额不足（402）未通过，日志已留。判定与跑批：`src/ai/coverage.mjs`、`tools/run-compat.mjs`；`docs/04` §12-10 | 🟡 2/3 |
 | 8 | 可作为 MCP 服务被任意 Agent 调用 | stdio 握手 + tools/list + tools/call 全通（4 个工具） | `src/mcp/server.mjs`；`test/mcp.test.mjs`；`docs/03` 接入配置 | ✅ |
 | 9 | 异常可恢复（路径不存在/参数非法/无 key） | 演示每种异常的报错与恢复路径 | CLI 退出码 2 + 可操作报错；视频脚本 2:20 段落演示工艺切换导致结论变化 | ✅ |
 | 10 | 不产出 Gerber/制造文件，只在工程层工作 | 代码中无 Gerber 导出调用 | 全局检索无 `gerber`/`drill` 导出逻辑（仅文档提及"不做"） | ✅ |
@@ -21,9 +21,10 @@
 ## 诚实记录的三处边界
 
 1. **手写工程客户端打不开**：`tools/gen-cases.mjs` 生成的 `.epcb2` + 完整 `.eprj3`，客户端 `open` 返回 `ok:true` 但 `getAllPcbsInfo()` 为空。因此案例定位是"规则引擎的可复现输入"，不是"EDA 可打开工程"。详见 `docs/06` §10。
-2. **AI 层无 key**：接入、提示词、错误处理、mock 测试全绿，但没有真实调用记录，不写"通过"。
+2. **AI 层仍差 1 家**：DeepSeek、智谱已实测通过 3 次各 4/4，SiliconFlow 账户余额不足（402）未通过，`docs/04` 据实记"未通过"而非"待测"。补齐第 3 家即可转 ✅。
 3. **丝印类判定是几何估算**：文字外框按 0.62×字号推算，报告中标 `heuristic`，最终以 EDA 预览与厂家确认为准。
 4. **验证钩子只覆盖可外部化的声明**：`drc_pass` / `gerber_ok` / 阻抗 / 物料与封装引脚一致性（需 BOM 输入）均为 `UNVERIFIABLE`，一律不签字；这是设计选择，不是遗漏。
+5. **`「包含全部 P0」的判定不能只看 ruleId`**：`DFM-S01` 这类编号是工具内部语言，模型给人写整改清单时常不复述。首次跑批因此把智谱、SiliconFlow 判成 0/4，人工核对 4 条全对。现改为「ruleId 或 坐标+特征值」双通道（`src/ai/coverage.mjs`，8 条单测），判定口径记在 `docs/04`。
 
 ## 不做（明确排除，避免评审误判）
 

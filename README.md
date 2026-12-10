@@ -160,7 +160,7 @@ export DEEPSEEK_API_KEY=sk-...
 node src/cli/index.mjs check cases/case2-violations --ai deepseek
 
 # 指定模型
-node src/cli/index.mjs check cases/case2-violations --ai siliconflow --ai-model Qwen/Qwen2.5-72B-Instruct
+node src/cli/index.mjs check cases/case2-violations --ai siliconflow --ai-model Qwen/Qwen3.6-27B
 ```
 
 - 只走 OpenAI 兼容的 `/chat/completions`，换厂商 = 换 `baseUrl` + `model` + `key`
