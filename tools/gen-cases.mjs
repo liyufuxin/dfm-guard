@@ -218,11 +218,11 @@ function buildBoard({ title, thinTrack = false, brokenVia = false, silkOnPad = f
   body.push(padRecord({ num: '5', net: 'SIG', x: 48, y: 20, w: 0.5, h: 1.2, shape: 'RECT', layerId: 1 }));
   body.push(padRecord({ num: '6', net: 'GND', x: 48.68, y: 20, w: 0.5, h: 1.2, shape: 'RECT', layerId: 1 }));
 
-  // 走线：0.25 / 0.2 / 0.15 各一条，都在常规档内
-  body.push(trackRecord({ net: 'VCC', x1: 12, y1: 20, x2: 12, y2: 24, width: 0.25 }));
-  body.push(trackRecord({ net: 'VCC', x1: 12, y1: 24, x2: 30, y2: 24, width: 0.25 }));
-  body.push(trackRecord({ net: 'VCC', x1: 30, y1: 24, x2: 30, y2: 20.4, width: 0.25 }));
-  body.push(trackRecord({ net: 'GND', layerId: 2, x1: 18, y1: 20, x2: 18, y2: 28, width: 0.2 }));
+  // 走线：电源 0.4（1oz / 1A / 温升 10°C 需 ≥0.30），信号 0.15，都在常规档内
+  body.push(trackRecord({ net: 'VCC', x1: 12, y1: 20, x2: 12, y2: 24, width: 0.4 }));
+  body.push(trackRecord({ net: 'VCC', x1: 12, y1: 24, x2: 30, y2: 24, width: 0.4 }));
+  body.push(trackRecord({ net: 'VCC', x1: 30, y1: 24, x2: 30, y2: 20.4, width: 0.4 }));
+  body.push(trackRecord({ net: 'GND', layerId: 2, x1: 18, y1: 20, x2: 18, y2: 28, width: 0.4 }));
   body.push(trackRecord({ net: 'SIG', x1: 48, y1: 20, x2: 44, y2: 26, width: 0.15 }));
 
   // 违规埋点 1：细线 0.076mm
@@ -239,9 +239,10 @@ function buildBoard({ title, thinTrack = false, brokenVia = false, silkOnPad = f
   body.push(textRecord({ text: 'C1', x: 31, y: 23, fontMm: 1, strokeMm: 0.15 }));
 
   // 违规埋点 4：同层线距 0.06mm（两条 0.25mm 平行走线，中心距 0.31mm）
+  // 用 SIG/SIG2 而非电源网络：这两条只验间距，不该顺带触发载流规则
   if (tightSpacing) {
-    body.push(trackRecord({ net: 'VCC', x1: 6, y1: 10, x2: 26, y2: 10, width: 0.25 }));
-    body.push(trackRecord({ net: 'SIG', x1: 6, y1: 10.31, x2: 26, y2: 10.31, width: 0.25 }));
+    body.push(trackRecord({ net: 'SIG', x1: 6, y1: 10, x2: 26, y2: 10, width: 0.25 }));
+    body.push(trackRecord({ net: 'SIG2', x1: 6, y1: 10.31, x2: 26, y2: 10.31, width: 0.25 }));
   }
 
   // 违规埋点 3：丝印压焊盘（文字左边缘压进 R1 焊盘 1 内部 0.6mm）

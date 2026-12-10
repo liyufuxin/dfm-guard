@@ -73,6 +73,10 @@ Market Garden（1944，蒙哥马利）失败的原因不在兵力，而在**验�
 | `DFM-S01` | P0/P1 | 丝印压焊盘 | 0.15mm（重叠即 P0） | 官方工艺能力（几何判定为估算） |
 | `DFM-S02` | P2 | 丝印字高 / 线宽 | 1.0mm / 0.15mm | 官方工艺能力 |
 | `DFM-E01` | P1/P0 | 铜到板边距离 | 0.20mm（越界即 P0） | 官方工艺能力 |
+| `DFM-V03` | P1 | 盘中孔（过孔落焊盘） | 孔壁与焊盘铜重叠即报 | 官方工艺能力（需树脂塞孔） |
+| `DFM-P01` | P1 | 孤铜（铺铜保留孤岛） | 设置 `keepIsland` 即报 | 工程经验 |
+| `DFM-C01` | P1 | 电源网络载流线宽 | IPC-2221 外层，默认 1A / 温升 10°C → 0.30mm | IPC-2221 + 工程经验 |
+| `DFM-N01` | P1 | 原理图先行（设计来源） | 四种情形，见 `docs/14` | 流程约束 |
 
 几何判定里的估算项（文字外框按 `0.62×字号` 估算、板框按外接矩形）在 finding 里标 `evidence: heuristic`，
 不冒充官方规格。
@@ -221,7 +225,8 @@ node src/cli/index.mjs verify cases/case2-violations --claim cases/claims/ai-hon
 
 - ✅ 读取 `.eprj3` 工程的 PCB 源数据（只读，不修改用户工程，不启动客户端）
 - ✅ 源单位 mil → mm 统一换算（`.epcb2` 长度单位是 mil，见 `docs/07_源格式与单位.md`）
-- ✅ 9 条规则（8 条工艺 + 1 条流程 `DFM-N01` 原理图先行），支持 1oz/2oz、绿油/白油/黑油 工艺档位切换
+- ✅ 12 条规则（11 条工艺 + 1 条流程 `DFM-N01` 原理图先行），支持 1oz/2oz、绿油/白油/黑油 工艺档位切换；
+  载流规则 `DFM-C01` 的电流与允许温升可配（`powerNetCurrent` / `tempRise`）
 - ✅ 结构化 JSON 报告 + 退出码，可直接进 CI
 - ⚠️ 文字外框是估算（`0.62×字号`），丝印相关结论标 `heuristic`
 - ⚠️ 板边距离按板框外接矩形计算；异形板与内腔会偏保守，未做精确轮廓
@@ -252,7 +257,7 @@ eda-dfm-guard/
 ├── src/
 │   ├── core/report.mjs    报告组装（CLI / MCP 共用，输出结构唯一）
 │   ├── reader/            epcb2 / esch2 解析 · 单位换算 · 几何 · 中间模型 · 工程装载
-│   ├── rules/             9 条规则（8 条工艺 + DFM-N01 流程）+ 工艺档位
+│   ├── rules/             12 条规则（11 条工艺 + DFM-N01 流程）+ 工艺档位
 │   ├── report/markdown.mjs  Markdown 渲染
 │   ├── mcp/server.mjs     MCP server（stdio，JSON-RPC，4 个工具）
 │   ├── verify/            外部验证钩子：facts（独立重算）/ claims / gate / report
@@ -263,7 +268,7 @@ eda-dfm-guard/
 ├── cases/                 三个可运行案例 + expected 快照
 ├── examples/real-555-board/  EDA 4.1.126 写出的真实工程：7 器件 / 32 焊盘 / 真实板框（非手写）
 ├── reports/demo/          演示输出（SUMMARY.md + 三份报告）
-└── test/                  43 条单测（数据层 / 规则 / 案例 / MCP / AI 层 / 验证钩子）
+└── test/                  46 条单测（数据层 / 规则 / 案例 / MCP / AI 层 / 验证钩子）
 ```
 
 ## 已知限制（如实标注）

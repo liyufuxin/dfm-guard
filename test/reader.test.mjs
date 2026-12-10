@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readRecords } from '../src/reader/epcb2.mjs';
 import { buildBoardModel } from '../src/reader/model.mjs';
 import { loadBoard } from '../src/reader/project.mjs';
-import { runRules, DEFAULT_PROFILE, makeProfile, maskBridgeMin } from '../src/rules/index.mjs';
+import { runRules, DEFAULT_PROFILE, makeProfile, maskBridgeMin, requiredWidthMm } from '../src/rules/index.mjs';
 
 /** mm -> 源文件单位（mil），测试里直接用 mm 写期望值 */
 const mil = (mm) => Math.round((mm / 0.0254) * 10000) / 10000;
@@ -335,4 +335,54 @@ test('DFM-N01：原理图有网络但 PCB 铜图元全无网络 → 报网表未
   const n01 = runRules(model, DEFAULT_PROFILE).findings.filter((f) => f.ruleId === 'DFM-N01');
   assert.equal(n01.length, 1);
   assert.match(n01[0].message, /网表未导入/);
+});
+
+test('DFM-V03：过孔落进贴片焊盘 → 盘中孔，落进通孔焊盘不报', () => {
+  const model = buildBoardModel(readRecords(SRC));
+  // 通孔焊盘（1.6×1.6）与贴片焊盘（0.9×0.8），坐标即包围盒中心
+  model.pads = [
+    { id: 'p1', num: '1', net: 'GND', layerId: 12, through: true, x: 12, y: 20, box: { x: 11.2, y: 19.2, w: 1.6, h: 1.6 } },
+    { id: 'p2', num: '3', net: 'VCC', layerId: 1, through: false, x: 30, y: 20, box: { x: 29.55, y: 19.6, w: 0.9, h: 0.8 } },
+  ];
+  model.vias = [
+    { id: 'v1', net: 'GND', x: 12, y: 20, hole: 0.3, dia: 0.6, annulus: 0.15 },
+    { id: 'v2', net: 'VCC', x: 30, y: 20, hole: 0.3, dia: 0.6, annulus: 0.15 },
+    { id: 'v3', net: 'GND', x: 5, y: 5, hole: 0.3, dia: 0.6, annulus: 0.15 },
+  ];
+  const v03 = runRules(model, DEFAULT_PROFILE).findings.filter((f) => f.ruleId === 'DFM-V03');
+  // v1 落在通孔焊盘上（本就算孔，跳过）；v2 落在贴片焊盘上（命中）；v3 在空板区
+  assert.equal(v03.length, 1);
+  assert.equal(v03[0].pad, '3');
+});
+
+test('DFM-P01：铺铜保留孤岛才报，正常铺铜不报', () => {
+  const model = buildBoardModel(readRecords(SRC));
+  model.pours = [{ id: 'p1', net: 'GND', layerId: 2, layer: 'BOTTOM', keepIsland: false }];
+  assert.equal(runRules(model, DEFAULT_PROFILE).findings.filter((f) => f.ruleId === 'DFM-P01').length, 0);
+  model.pours[0].keepIsland = true;
+  const hit = runRules(model, DEFAULT_PROFILE).findings.filter((f) => f.ruleId === 'DFM-P01');
+  assert.equal(hit.length, 1);
+  assert.match(hit[0].message, /孤岛/);
+});
+
+test('DFM-C01：电源网络按 IPC-2221 校载流，信号网络不参与', () => {
+  const model = buildBoardModel(readRecords(SRC));
+  // 1oz / 1A / 温升 10°C → 0.30mm
+  assert.ok(Math.abs(requiredWidthMm(1, { copperOz: 1, tempRise: 10 }) - 0.3) < 0.005);
+  // 2oz 铜厚翻倍，同样电流需要的线宽减半
+  assert.ok(requiredWidthMm(1, { copperOz: 2, tempRise: 10 }) < 0.16);
+
+  model.tracks = [
+    { id: 't1', net: 'VCC', layerId: 1, layer: 'TOP', x1: 0, y1: 0, x2: 10, y2: 0, width: 0.2 },
+    { id: 't2', net: 'VCC', layerId: 1, layer: 'TOP', x1: 0, y1: 1, x2: 10, y2: 1, width: 0.5 },
+    { id: 't3', net: 'SIG', layerId: 1, layer: 'TOP', x1: 0, y1: 2, x2: 10, y2: 2, width: 0.1 },
+  ];
+  const c01 = runRules(model, DEFAULT_PROFILE).findings.filter((f) => f.ruleId === 'DFM-C01');
+  // 只报 VCC 的最细一段 0.2mm；SIG 不是电源网络，0.1mm 也不报
+  assert.equal(c01.length, 1);
+  assert.equal(c01[0].net, 'VCC');
+  assert.equal(c01[0].measured.value, 0.2);
+  // 把电流降到 0.5A 就不再报——证明是参数驱动而非写死
+  const relaxed = runRules(model, { ...DEFAULT_PROFILE, powerNetCurrent: 0.5 }).findings.filter((f) => f.ruleId === 'DFM-C01');
+  assert.equal(relaxed.length, 0);
 });

@@ -6,7 +6,7 @@
     "version": "0.3.0",
     "module": "external-verification-hook"
   },
-  "generatedAt": "2026-12-09T16:04:27.353Z",
+  "generatedAt": "2026-12-10T05:41:41.405Z",
   "stage": "first-pass",
   "decision": "REFUSED",
   "nextAction": "先给出解释（--explain <文件>），再修正工程或修正声明，然后重新验证。",
@@ -16,7 +16,7 @@
     "pcb": "PCB1",
     "pcbFile": "cases/case2-violations/pcb/PCB1.epcb2",
     "pcbCount": 1,
-    "byteLength": 8087,
+    "byteLength": 8089,
     "schematicPages": 0,
     "schematicComponents": 0
   },
@@ -122,16 +122,16 @@
     {
       "id": "C5",
       "kind": "power_net_current",
-      "label": "网络 VCC 载流（1.5A）温升",
+      "label": "网络 VCC 载流（3A）温升",
       "declared": "20℃ 以内",
       "mode": "fact",
-      "note": "VCC 供电 1.5A，已核对载流温升",
-      "external": "34.01℃（最细 0.25mm，4 段）",
+      "note": "VCC 供电 3A，已核对载流温升",
+      "external": "75.75℃（最细 0.4mm，3 段）",
       "status": "MISMATCH",
-      "delta": 14.01,
+      "delta": 55.75,
       "confidence": "low",
       "source": "IPC-2221 外层公式（k=0.048），非 EDA 结果",
-      "reason": "按最细 0.25mm 走线估算温升 34.01℃，超过声明的 20℃",
+      "reason": "按最细 0.4mm 走线估算温升 75.75℃，超过声明的 20℃",
       "suggestion": "加宽该网络走线或并行走多条、增加铜厚，再重新声明"
     },
     {

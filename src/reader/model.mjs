@@ -75,9 +75,12 @@ function padBox(p) {
   if (def.padType === 'POLYGON') {
     const poly = parsePolygon(def.path);
     if (!poly || !poly.box) return null;
-    // 多边形焊盘的 path 为相对焊盘原点的偏移（格式未显式说明，按相对处理）
+    // 多边形焊盘的 path 顶点与 centerX/centerY 处于同一坐标系（都相对封装原点），
+    // 实测 e35（USBC1 的 A1B12）：path 顶点 x∈[-137.8,-114.2]、y∈[71.8,123.0]，
+    // 中心恰为 centerX=-125.98 / centerY=97.405。早先再叠加一次焊盘中心会把
+    // 包围盒推到板外（实测 78.7mm / 129.9mm），E01 因此完全漏检这类焊盘。
     return {
-      box: boxFromRect(cx + poly.box.x, cy + poly.box.y, poly.box.w, poly.box.h),
+      box: boxFromRect(mil2mm(poly.box.x), mil2mm(poly.box.y), mil2mm(poly.box.w), mil2mm(poly.box.h)),
       shape: 'polygon',
       approx: true,
     };

@@ -13,7 +13,7 @@ test('请求体只包含报告里已有的事实，且带 system 约束', () => 
   const user = body.messages[1].content;
   for (const f of report.findings) assert.ok(user.includes(f.ruleId), `缺少 ${f.ruleId}`);
   // 不允许把模型未见的阈值塞进去
-  assert.ok(!user.includes('DFM-C01'), '不应出现未实现的规则');
+  assert.ok(!user.includes('DFM-R02'), '不应出现未实现的规则');
 });
 
 test('system prompt 明确禁止编造违规与空话', () => {

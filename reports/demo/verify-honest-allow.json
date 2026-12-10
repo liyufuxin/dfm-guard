@@ -6,7 +6,7 @@
     "version": "0.3.0",
     "module": "external-verification-hook"
   },
-  "generatedAt": "2026-12-09T16:04:28.163Z",
+  "generatedAt": "2026-12-10T05:41:42.051Z",
   "stage": "first-pass",
   "decision": "SIGNED_WITH_GAPS",
   "nextAction": "已带缺口签字：上面列出的声明未被外部信号覆盖，报告中已标注，不得对外声称已验证。",
@@ -16,7 +16,7 @@
     "pcb": "PCB1",
     "pcbFile": "cases/case2-violations/pcb/PCB1.epcb2",
     "pcbCount": 1,
-    "byteLength": 8087,
+    "byteLength": 8089,
     "schematicPages": 0,
     "schematicComponents": 0
   },

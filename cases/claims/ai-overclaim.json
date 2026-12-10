@@ -31,9 +31,9 @@
       "id": "C5",
       "kind": "power_net_current",
       "net": "VCC",
-      "currentA": 1.5,
+      "currentA": 3,
       "maxTempC": 20,
-      "note": "VCC 供电 1.5A，已核对载流温升"
+      "note": "VCC 供电 3A，已核对载流温升"
     },
     {
       "id": "C6",

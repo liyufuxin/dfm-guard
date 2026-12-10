@@ -20,7 +20,24 @@ export const DEFAULT_PROFILE = {
   minSilkFontSize: 1.0,
   minSilkStroke: 0.15,
   copperToEdge: 0.2, // 锣边到铜
+  powerNetCurrent: 1, // A，电源网络载流假设值（C01 用，可被 --current 覆盖）
+  tempRise: 10, // °C，允许温升（C01 用）
 };
+
+// 电源/回流网络：只对这些网络做载流校验，避免把信号节点当成电源
+const POWER_NET = /^(V?BUS|V?BAT|VCC|VDD|VIN|VSYS|V_SYS|GND|AGND|PGND|PWR|\+?5V|\+?3V3|\+?3\.3V)$/i;
+
+/**
+ * IPC-2221 导体载流公式反解线宽（外层，k=0.048）。
+ * A[mil²] = (I / (k · ΔT^0.44))^(1/0.725)，W = A / 铜厚。
+ * 1oz ≈ 35µm ≈ 1.378mil。结果换算为 mm。
+ */
+export function requiredWidthMm(currentA, profile) {
+  const dT = profile.tempRise ?? 10;
+  const areaMil2 = (currentA / (0.048 * dT ** 0.44)) ** (1 / 0.725);
+  const thicknessMil = (profile.copperOz || 1) * 1.378;
+  return (areaMil2 / thicknessMil) * 0.0254;
+}
 
 const MASK_BRIDGE_BASE = 0.1; // 绿油 1oz
 const MASK_BRIDGE_COLOR = { green: 0.1, blue: 0.1, red: 0.1, white: 0.13, black: 0.13 };
@@ -292,6 +309,40 @@ export const rules = [
     },
   },
   {
+    id: 'DFM-V03',
+    severity: 'P1',
+    evidence: 'spec',
+    title: '盘中孔（过孔落焊盘）',
+    ref: refs.via,
+    check(model, profile) {
+      const out = [];
+      for (const v of model.vias) {
+        const half = v.dia / 2;
+        const viaBox = { x: v.x - half, y: v.y - half, w: v.dia, h: v.dia };
+        for (const p of model.pads) {
+          if (!p.box) continue;
+          // 通孔焊盘本身就是孔，不算盘中孔
+          if (p.through) continue;
+          if (rectGap(p.box, viaBox) > 0) continue;
+          out.push(
+            finding(this, profile, {
+              layer: 'VIA',
+              x: v.x,
+              y: v.y,
+              measured: v.dia,
+              min: 0,
+              message: `过孔（外径 ${round(v.dia, 3)}mm）与焊盘 ${p.num} 重叠，属盘中孔：常规工艺过孔会吸锡，导致虚焊`,
+              suggestion: '过孔移出焊盘；必须盘中孔时选「树脂塞孔 + 电镀填平」工艺并在下单备注',
+              meta: { pad: p.num, net: v.net },
+            })
+          );
+          break;
+        }
+      }
+      return out;
+    },
+  },
+  {
     id: 'DFM-R01',
     severity: 'P0',
     evidence: 'spec',
@@ -387,6 +438,68 @@ export const rules = [
               : `丝印「${t.text}」线宽 ${round(t.strokeWidth, 3)}mm 小于 ${profile.minSilkStroke}mm，易断线`,
             suggestion: tooSmall ? '字高放大到 1mm 以上' : '线宽加到 0.15mm 以上',
             meta: { meta: { text: t.text } },
+          })
+        );
+      }
+      return out;
+    },
+  },
+  {
+    id: 'DFM-P01',
+    severity: 'P1',
+    evidence: 'heuristic',
+    title: '孤铜（铺铜保留孤岛）',
+    ref: refs.capability,
+    check(model, profile) {
+      const out = [];
+      const box = model.outline && model.outline.box;
+      for (const p of model.pours || []) {
+        if (p.keepIsland !== true) continue;
+        out.push(
+          finding(this, profile, {
+            layer: p.layer || 'POUR',
+            x: box ? box.cx : 0,
+            y: box ? box.cy : 0,
+            measured: 1,
+            min: 0,
+            unit: 'count',
+            message: `铺铜（${p.net || '无网络'}，${p.layer}）设置了保留孤岛，蚀刻后可能留下与任何网络都不连的孤立铜皮`,
+            suggestion: '关闭「保留孤岛」让孤铜自动移除；确需保留时打过孔接地',
+            meta: { pour: p.id, net: p.net },
+          })
+        );
+      }
+      return out;
+    },
+  },
+  {
+    id: 'DFM-C01',
+    severity: 'P1',
+    evidence: 'heuristic',
+    title: '电源网络载流线宽',
+    ref: refs.tech,
+    check(model, profile) {
+      const current = profile.powerNetCurrent ?? 1;
+      const need = requiredWidthMm(current, profile);
+      const worst = new Map();
+      for (const t of model.tracks) {
+        if (!t.net || !POWER_NET.test(t.net)) continue;
+        const cur = worst.get(t.net);
+        if (!cur || t.width < cur.width) worst.set(t.net, t);
+      }
+      const out = [];
+      for (const [net, t] of worst) {
+        if (t.width >= need) continue;
+        out.push(
+          finding(this, profile, {
+            layer: t.layer,
+            x: t.x1,
+            y: t.y1,
+            measured: t.width,
+            min: round(need, 3),
+            message: `电源网络 ${net} 最细一段只有 ${round(t.width, 3)}mm；按 ${current}A、温升 ${profile.tempRise ?? 10}°C 需 ≥${round(need, 3)}mm`,
+            suggestion: '电源与回流路径整体加宽；空间不够时阻焊开窗补锡，或改为铺铜走电流',
+            meta: { net, assumedCurrent: current, formula: 'IPC-2221 外层' },
           })
         );
       }
