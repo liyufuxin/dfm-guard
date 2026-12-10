@@ -69,7 +69,8 @@ for (const provider of providers) {
   for (let i = 1; i <= 3; i += 1) {
     const startedAt = new Date().toISOString();
     try {
-      const out = await interpret(report, { provider });
+      // 思考型模型（Qwen3.6-27B 实测约 70s）会超过 interpret 默认的 60s
+      const out = await interpret(report, { provider, timeoutMs: 240000 });
       const cited = [...new Set(out.text.match(/DFM-[A-Z]\d\d/g) || [])];
       const hallucinated = cited.filter((id) => !known.has(id));
       const matched = scoreCoverage(p0, out.text);

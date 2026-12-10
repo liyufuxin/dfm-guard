@@ -1,10 +1,26 @@
 [
   {
-    "provider": "siliconflow",
-    "model": "-",
-    "worst": 0,
+    "provider": "deepseek",
+    "model": "deepseek-chat",
+    "worst": 4,
     "total": 4,
     "halluc": false,
-    "pass": false
+    "pass": true
+  },
+  {
+    "provider": "zhipu",
+    "model": "glm-4-plus",
+    "worst": 4,
+    "total": 4,
+    "halluc": false,
+    "pass": true
+  },
+  {
+    "provider": "siliconflow",
+    "model": "Qwen/Qwen3.6-27B",
+    "worst": 4,
+    "total": 4,
+    "halluc": false,
+    "pass": true
   }
 ]
