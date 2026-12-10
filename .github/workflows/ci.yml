@@ -33,6 +33,13 @@ jobs:
       - name: Unit tests
         run: npm test
 
+      # 1b. 网页版能构建，且与 CLI 输出逐字段一致
+      #     （"网页版是不是松一点"不能靠口头保证，靠这一步）
+      - name: Web build matches CLI
+        run: |
+          npm run web
+          npm run web:verify
+
       # 2. 案例工程 + 期望快照都可重新生成，且生成结果与仓库内一致
       #    （防止手工改案例/快照不留痕。快照以前是手工落盘的，改夹具忘了重跑
       #     就会在这里红，2026-12-10 那次 CI 失败即此因。）

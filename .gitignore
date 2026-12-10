@@ -1,5 +1,7 @@
 node_modules/
-dist/
+# 构建产物不入库，但网页版是交付物，单独放行
+dist/*
+!dist/dfm-guard.html
 *.log
 .DS_Store
 .env
@@ -8,6 +10,7 @@ dist/
 # 本地临时产物
 work/
 tmp/
+.tmp/
 reports/local/
 
 # EDA 自动备份

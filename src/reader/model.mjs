@@ -359,7 +359,9 @@ export function buildBoardModel(records) {
       x = round(comp.x + rx, 6);
       y = round(comp.y + ry, 6);
       const rb = rotateBox(geo.box, comp.angle);
-      box = { x: round(comp.x + rb.x, 6), y: round(comp.y + rb.y, 6), w: rb.w, h: rb.h };
+      // 必须走 boxFromRect：手写 {x,y,w,h} 会丢掉 cx/cy，
+      // 下游（如 DFM-R01 取焊盘中心）就会拿到 NaN 坐标。
+      box = boxFromRect(round(comp.x + rb.x, 6), round(comp.y + rb.y, 6), rb.w, rb.h);
       approx = geo.approx || rb.approx;
     }
     const pad = {

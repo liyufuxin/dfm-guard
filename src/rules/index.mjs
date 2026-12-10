@@ -175,6 +175,23 @@ function describe(item) {
   return `过孔(${item.net || '?'})`;
 }
 
+/** 焊盘标签：网络未分配时不留空括号，口径与 describe 一致 */
+function padLabel(p) {
+  return `${p.num}(${p.net || '?'})`;
+}
+
+/**
+ * 长度格式化：默认 2 位小数。若四舍五入后与阈值相同，会写出
+ * "间距 0.2mm，低于下限 0.2mm" 这种自相矛盾的句子——此时加精度直到能区分。
+ */
+function lenNear(v, ref) {
+  for (let d = 2; d <= 4; d += 1) {
+    const s = v.toFixed(d);
+    if (Math.abs(Number(s) - ref) > 1e-9) return s;
+  }
+  return v.toFixed(4);
+}
+
 export const rules = [
   {
     id: 'DFM-W01',
@@ -353,17 +370,21 @@ export const rules = [
       const pair = closestPadPair(model);
       if (!pair || pair.gap >= min) return [];
       const { a, b, gap } = pair;
+      // 中心现算，不依赖 box.cx/cy 是否存在：历史上有一处落位直接写了 {x,y,w,h}，
+      // 结果报告里出现 (NaN, NaN)，坐标一栏等于废掉。
+      const cx = (box) => (Number.isFinite(box.cx) ? box.cx : box.x + box.w / 2);
+      const cy = (box) => (Number.isFinite(box.cy) ? box.cy : box.y + box.h / 2);
       return [
         finding(this, profile, {
           layer: a.layer,
-          x: (a.box.cx + b.box.cx) / 2,
-          y: (a.box.cy + b.box.cy) / 2,
+          x: (cx(a.box) + cx(b.box)) / 2,
+          y: (cy(a.box) + cy(b.box)) / 2,
           measured: Math.max(gap, 0),
           min,
           message:
             gap < 0
-              ? `焊盘 ${a.num}(${a.net}) 与 ${b.num}(${b.net}) 在 ${profile.name} 档重叠 ${round(-gap, 3)}mm，阻焊无法分开`
-              : `焊盘 ${a.num}(${a.net}) 与 ${b.num}(${b.net}) 间距 ${round(gap, 3)}mm，低于 ${profile.solderMask} 油 / ${profile.copperOz}oz 的阻焊桥下限 ${min}mm`,
+              ? `焊盘 ${padLabel(a)} 与 ${padLabel(b)} 在 ${profile.name} 档重叠 ${lenNear(-gap, min)}mm，阻焊无法分开`
+              : `焊盘 ${padLabel(a)} 与 ${padLabel(b)} 间距 ${lenNear(gap, min)}mm，低于 ${profile.solderMask} 油 / ${profile.copperOz}oz 的阻焊桥下限 ${min}mm`,
           suggestion:
             profile.copperOz >= 2 || profile.solderMask === 'white' || profile.solderMask === 'black'
               ? '拉开焊盘或缩小焊盘；也可改回 1oz + 绿油，或申请阻焊桥加严工艺'

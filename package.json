@@ -17,6 +17,8 @@
     "demo": "node tools/demo.mjs",
     "compat": "node tools/run-compat.mjs",
     "matrix": "node tools/gen-matrix.mjs",
+    "web": "node tools/build-web.mjs",
+    "web:verify": "node tools/verify-web.mjs",
     "ai": "node --env-file-if-exists=work/keys.env src/cli/index.mjs",
     "verify": "node --test test/*.test.mjs && node tools/demo.mjs",
     "hook": "node src/cli/index.mjs verify"
@@ -33,5 +35,8 @@
   "license": "MIT",
   "engines": {
     "node": ">=18"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
   }
 }

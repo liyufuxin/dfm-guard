@@ -90,6 +90,22 @@ cd eda-dfm-guard
 node -v
 ```
 
+## 网页版（零安装，单文件）
+
+`dist/dfm-guard.html` 是构建好的单文件，**双击打开**，把 `.eprj3` 工程文件夹拖进去就出报告。
+不用装 Node、不联网、文件不出本机。46 KB，一个文件。
+
+```bash
+npm install          # 只装构建用的 esbuild，运行时依然零依赖
+npm run web          # 重新构建 → dist/dfm-guard.html
+npm run web:verify   # 验证网页版与 CLI 输出逐字段一致
+```
+
+网页版与 CLI 跑的是**同一份** `src/core/report.mjs` 与 `src/rules/`：打包时用 esbuild 把
+`node:fs` / `node:path` 换成 `src/web/` 下的浏览器实现，规则代码一行未改。
+`npm run web:verify` 拿同一块板在两边各跑一遍、逐字段比对 JSON，CI 每次都跑这一步——
+"网页版是不是松一点"这个问题不需要口头保证。
+
 ## 运行命令
 
 ```bash
