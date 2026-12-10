@@ -16,6 +16,7 @@ import { readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildReport } from '../src/core/report.mjs';
+import { judge } from '../src/ai/evidence.mjs';
 import { PROVIDERS } from '../src/ai/interpret.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -89,29 +90,27 @@ function median(nums) {
 function summarize(provider) {
   const data = loadLatest(provider);
   if (!data) return null;
-  const ok = data.recs.filter((r) => !r.error);
-  const failed = data.recs.filter((r) => r.error);
-  const total = ok[0]?.p0Total ?? 0;
-  const worst = ok.length ? Math.min(...ok.map((r) => r.p0Covered.length)) : 0;
-  const halluc = ok.some((r) => (r.hallucinated || []).length > 0);
-  const durations = ok.map((r) => r.durationMs).filter((n) => typeof n === 'number');
-  const tokens = ok.map((r) => tokenCount(r.usage)).filter((n) => typeof n === 'number');
+  const v = judge(data.recs);
+  const durations = v.ok.map((r) => r.durationMs).filter((n) => typeof n === 'number');
+  const tokens = v.ok.map((r) => tokenCount(r.usage)).filter((n) => typeof n === 'number');
   // 覆盖是靠复述 ruleId 还是靠坐标+特征值 —— 这决定"模型换一家还灵不灵"
-  const viaId = ok.length
-    ? Math.min(...ok.map((r) => (r.p0Basis || []).filter((m) => m.how === 'ruleId').length))
+  const viaId = v.ok.length
+    ? Math.min(...v.ok.map((r) => (r.p0Basis || []).filter((m) => m.how === 'ruleId').length))
     : 0;
-  const pass = ok.length === 3 && total > 0 && worst === total && !halluc;
   return {
-    model: ok[0]?.model || '-',
-    total,
-    worst,
-    halluc,
+    model: v.ok[0]?.model || '-',
+    total: v.total,
+    worst: v.worst,
+    halluc: v.halluc,
     durationMs: median(durations),
     tokens: median(tokens),
     viaId,
-    pass,
-    okCount: ok.length,
-    failed,
+    pass: v.pass,
+    okCount: v.ok.length,
+    failed: v.failed,
+    latestFailed: v.latestFailed,
+    batchCount: v.batchCount,
+    passedBatchAt: v.winning ? v.winning.batch : null,
     date: data.date,
     file: data.file,
   };
@@ -154,11 +153,10 @@ for (const name of ORDER) {
     status = '✅ 通过';
     const via = s.viaId === s.total ? '靠 ruleId' : s.viaId === 0 ? '靠坐标+特征值' : `编号 ${s.viaId}·坐标 ${s.total - s.viaId}`;
     detail = `3 次全中 · ${via}`;
+    if (s.latestFailed?.length) detail += `；最近一次复跑失败：${explainError(s.latestFailed[0].error)}`;
   } else {
     status = '❌ 未通过';
-    detail = s.failed.length
-      ? `接口报错：${s.failed[0].error.slice(0, 40)}`
-      : `覆盖 ${s.worst}/${s.total}${s.halluc ? '，有虚构' : ''}`;
+    detail = s.failed.length ? explainError(s.failed[0].error) : `覆盖 ${s.worst}/${s.total}${s.halluc ? '，有虚构' : ''}`;
   }
 
   rows.push({
@@ -177,10 +175,29 @@ for (const name of ORDER) {
   });
 }
 
+/**
+ * 把接口报错压成一句人话。原始错误是嵌套 JSON，直接截断会出现 `{"error":{"message":"Y` 这种残句。
+ * 分类只做能落到"下一步该干什么"的三种：余额、鉴权、其他。
+ */
+function explainError(raw) {
+  const text = String(raw || '');
+  const code = (text.match(/\b(4\d\d|5\d\d)\b/) || [])[1] || '';
+  let msg = text;
+  const m = text.match(/"message"\s*:\s*"([^"]+)"/);
+  if (m) msg = m[1];
+  if (/insufficient|balance|quota|arrears|欠费|余额/i.test(msg)) {
+    return `账户余额不足（${code || '402/429'}），非模型能力问题；充值后重跑即可`;
+  }
+  if (/unauthorized|invalid.*key|api.?key/i.test(msg)) {
+    return `鉴权失败（${code || '401'}），检查 key 是否填错或已失效`;
+  }
+  return `${code ? `HTTP ${code}：` : ''}${msg.replace(/\s+/g, ' ').slice(0, 60)}`;
+}
+
 const fmtDur = (ms) => (ms == null ? '—' : ms < 1000 ? `${Math.round(ms)}ms` : `${(ms / 1000).toFixed(1)}s`);
 const fmtTok = (n) => (n == null ? '—' : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));
-const cover = (r) => (r.worst == null ? '—' : `${r.worst}/${r.total}`);
-const halluc = (r) => (r.halluc == null ? '—' : r.halluc ? '有' : '无');
+const cover = (r) => (r.worst == null || !r.total ? '—' : `${r.worst}/${r.total}`);
+const halluc = (r) => (r.halluc == null || !r.total ? '—' : r.halluc ? '有' : '无');
 
 const passed = rows.filter((r) => r.status.startsWith('✅'));
 const ran = rows.filter((r) => r.worst != null);

@@ -1,12 +1,21 @@
 [
   {
+    "provider": "dashscope",
+    "model": "qwen-plus",
+    "worst": 4,
+    "total": 4,
+    "halluc": false,
+    "pass": true,
+    "durationMs": 16624
+  },
+  {
     "provider": "deepseek",
     "model": "deepseek-chat",
     "worst": 4,
     "total": 4,
     "halluc": false,
     "pass": true,
-    "durationMs": 5236
+    "durationMs": 3306
   },
   {
     "provider": "zhipu",
@@ -15,7 +24,7 @@
     "total": 4,
     "halluc": false,
     "pass": true,
-    "durationMs": 3413
+    "durationMs": 2922
   },
   {
     "provider": "siliconflow",
@@ -25,5 +34,14 @@
     "halluc": false,
     "pass": true,
     "durationMs": 102355
+  },
+  {
+    "provider": "moonshot",
+    "model": "-",
+    "worst": 0,
+    "total": 0,
+    "halluc": false,
+    "pass": false,
+    "durationMs": null
   }
 ]

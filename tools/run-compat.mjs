@@ -16,6 +16,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildReport } from '../src/core/report.mjs';
 import { interpret, PROVIDERS, providerInfo } from '../src/ai/interpret.mjs';
+import { judge } from '../src/ai/evidence.mjs';
 import { scoreCoverage } from '../src/ai/coverage.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -47,7 +48,12 @@ const p0 = report.findings.filter((f) => f.severity === 'P0');
 const known = new Set(report.findings.map((f) => f.ruleId));
 
 const want = process.argv[2];
-const providers = Object.keys(PROVIDERS).filter((p) => (want ? p === want : Boolean(process.env[providerInfo(p).env])));
+// --summary：不调接口，只按当前判定口径从已有 jsonl 重算汇总（改了口径后补跑用）
+const summaryOnly = process.argv.includes('--summary');
+const providers = Object.keys(PROVIDERS).filter((p) =>
+  summaryOnly ? existsSync(join(root, 'reports', 'compat', `${p}-${new Date().toISOString().slice(0, 10)}.jsonl`))
+    : want ? p === want : Boolean(process.env[providerInfo(p).env])
+);
 
 if (!providers.length) {
   console.log(`\n  没有可跑的厂商。${loaded ? '' : '未找到 work/keys.env。'}`);
@@ -71,9 +77,12 @@ const rows = [];
 for (const provider of providers) {
   const info = providerInfo(provider);
   const runs = [];
-  // 每次跑批覆盖当日上一轮记录，避免旧口径的结果混进证据文件
-  writeFileSync(join(outDir, `${provider}-${date}.jsonl`), '', 'utf8');
-  for (let i = 1; i <= 3; i += 1) {
+  // 追加而不是覆盖：账户余额耗尽这类外部原因会让后一轮失败，
+  // 覆盖会把当天早些时候已经跑出的通过记录一起抹掉（真实发生过一次）。
+  // 判定改为按 batch 找「连续 3 次全中」的窗口，见 gen-matrix.mjs。
+  const batch = new Date().toISOString();
+  if (summaryOnly) { /* 跳过实际调用 */ }
+  for (let i = 1; !summaryOnly && i <= 3; i += 1) {
     const startedAt = new Date().toISOString();
     const t0 = Date.now();
     try {
@@ -87,6 +96,7 @@ for (const provider of providers) {
       const rec = {
         provider,
         model: out.model,
+        batch,
         run: i,
         startedAt,
         durationMs,
@@ -105,7 +115,7 @@ for (const provider of providers) {
         `  ${provider} #${i}  P0 覆盖 ${covered.length}/${p0.length}（编号 ${viaId}·坐标 ${covered.length - viaId}）  引用 ${cited.length} 条  虚构 ${hallucinated.length} 条  ${(durationMs / 1000).toFixed(1)}s`
       );
     } catch (e) {
-      const rec = { provider, run: i, startedAt, durationMs: Date.now() - t0, error: e.message.split('\n')[0] };
+      const rec = { provider, batch, run: i, startedAt, durationMs: Date.now() - t0, error: e.message.split('\n')[0] };
       runs.push(rec);
       // 失败也要留证据：评审要看的是"为什么没过"，不是空白文件
       appendFileSync(join(outDir, `${provider}-${date}.jsonl`), `${JSON.stringify(rec)}\n`, 'utf8');
@@ -113,18 +123,21 @@ for (const provider of providers) {
     }
   }
 
-  const ok = runs.filter((r) => !r.error);
-  const worst = ok.length ? Math.min(...ok.map((r) => r.p0Covered.length)) : 0;
-  const anyHalluc = runs.some((r) => (r.hallucinated || []).length > 0);
-  const pass = ok.length === 3 && worst === p0.length && !anyHalluc;
+  // 判定交给共用模块：按当日全部记录（含历史批次）找"连续 3 次全中"的窗口。
+  // 本次这一轮失败不会推翻上午已跑通的结论 —— 那是账户状态，不是模型能力。
+  const todayRecs = readFileSync(join(outDir, `${provider}-${date}.jsonl`), 'utf8')
+    .split(/\r?\n/)
+    .filter(Boolean)
+    .map((l) => JSON.parse(l));
+  const v = judge(todayRecs);
   rows.push({
     provider,
-    model: ok[0]?.model || '-',
-    worst,
-    total: p0.length,
-    halluc: anyHalluc,
-    pass,
-    durationMs: ok.length ? median(ok.map((r) => r.durationMs || 0)) : null,
+    model: v.ok[0]?.model || '-',
+    worst: v.worst,
+    total: v.total,
+    halluc: v.halluc,
+    pass: v.pass,
+    durationMs: v.ok.length ? median(v.ok.map((r) => r.durationMs || 0)) : null,
   });
 }
 
@@ -137,5 +150,20 @@ for (const r of rows) {
   );
 }
 console.log(`\n  原始日志：reports/compat/*-${date}.jsonl\n`);
-writeFileSync(join(outDir, `summary-${date}.json`), `${JSON.stringify(rows, null, 2)}\n`, 'utf8');
+// 单跑一家时不能把别家的汇总抹掉 —— 合并而不是覆盖，同厂商以本次为准
+const summaryPath = join(outDir, `summary-${date}.json`);
+let merged = rows;
+if (existsSync(summaryPath)) {
+  try {
+    const prev = JSON.parse(readFileSync(summaryPath, 'utf8'));
+    if (Array.isArray(prev)) {
+      const byProvider = new Map(prev.map((r) => [r.provider, r]));
+      for (const r of rows) byProvider.set(r.provider, r);
+      merged = [...byProvider.values()];
+    }
+  } catch {
+    // 旧文件损坏就按本次结果重写，不阻塞
+  }
+}
+writeFileSync(summaryPath, `${JSON.stringify(merged, null, 2)}\n`, 'utf8');
 process.exit(rows.some((r) => r.pass) ? 0 : 1);

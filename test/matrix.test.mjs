@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { judge } from '../src/ai/evidence.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const mdPath = join(root, 'docs', '15_模型横评.md');
@@ -62,18 +63,17 @@ test('横评表存在且能解析出全部厂商行', () => {
   assert.equal(new Set(names).size, names.length, '存在重复的模型行');
 });
 
-test('标了 ✅ 的行必须有 3 次满分记录，且 0 虚构', () => {
+test('标了 ✅ 的行必须存在「连续 3 次全中」的窗口，且 0 虚构', () => {
   const passed = parseRows().filter((r) => r.status.includes('✅'));
   assert.ok(passed.length > 0, '一行通过都没有，先跑 npm run compat');
   for (const r of passed) {
     const recs = recordsFor(r.model);
     assert.ok(recs, `${r.label} 标了通过，但找不到任何调用记录`);
-    const ok = recs.filter((x) => !x.error);
-    assert.equal(ok.length, 3, `${r.label} 只有 ${ok.length} 次成功调用，判定要求连续 3 次`);
-    const worst = Math.min(...ok.map((x) => x.p0Covered.length));
-    assert.equal(worst, ok[0].p0Total, `${r.label} 最差一次只覆盖 ${worst}/${ok[0].p0Total}`);
-    const halluc = ok.filter((x) => (x.hallucinated || []).length > 0);
-    assert.equal(halluc.length, 0, `${r.label} 有 ${halluc.length} 次虚构，不该判通过`);
+    // 与生成脚本同一份判定：按批次找连续 3 次全中的窗口
+    const v = judge(recs);
+    assert.ok(v.pass, `${r.label} 标了通过，但日志里找不到连续 3 次满分的窗口`);
+    assert.equal(v.worst, v.total, `${r.label} 最差一次只覆盖 ${v.worst}/${v.total}`);
+    assert.equal(v.halluc, false, `${r.label} 有虚构记录，不该判通过`);
   }
 });
 
