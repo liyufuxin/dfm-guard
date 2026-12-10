@@ -76,8 +76,8 @@ test('正常返回时取 choices[0].message.content', async () => {
   }
 });
 
-test('注册表覆盖 8 家，协议只有 openai / anthropic 两种', () => {
-  assert.equal(Object.keys(PROVIDERS).length, 8);
+test('注册表覆盖 9 家，协议只有 openai / anthropic 两种', () => {
+  assert.equal(Object.keys(PROVIDERS).length, 9);
   for (const [name, p] of Object.entries(PROVIDERS)) {
     assert.ok(['openai', 'anthropic'].includes(p.api), `${name} 的 api 值非法`);
     assert.ok(['CN', 'US'].includes(p.region), `${name} 的 region 值非法`);
@@ -87,6 +87,8 @@ test('注册表覆盖 8 家，协议只有 openai / anthropic 两种', () => {
   assert.equal(PROVIDERS.anthropic.api, 'anthropic');
   // Google 的 OpenAI 兼容端点，路径必须以 /v1beta/openai 结尾，否则拼出来的 URL 是错的
   assert.equal(PROVIDERS.gemini.api, 'openai');
+  // 阿里百炼的兼容端点必须带 /compatible-mode，原生端点是 /api/v1/services/...
+  assert.ok(PROVIDERS.dashscope.baseUrl.endsWith('/compatible-mode/v1'));
   assert.ok(PROVIDERS.gemini.baseUrl.endsWith('/v1beta/openai'));
 });
 

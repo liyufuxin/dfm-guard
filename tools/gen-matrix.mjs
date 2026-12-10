@@ -25,12 +25,13 @@ const compatDir = join(root, 'reports', 'compat');
 const CASE = 'cases/case2-violations';
 
 /** 展示顺序：实测过的在前，US 三家在后 —— 读者先看到证据，再看到缺口 */
-const ORDER = ['deepseek', 'zhipu', 'siliconflow', 'moonshot', 'minimax', 'openai', 'anthropic', 'gemini'];
+const ORDER = ['deepseek', 'zhipu', 'siliconflow', 'dashscope', 'moonshot', 'minimax', 'openai', 'anthropic', 'gemini'];
 
 const LABEL = {
   deepseek: 'DeepSeek',
   zhipu: '智谱 GLM',
   siliconflow: 'SiliconFlow',
+  dashscope: '阿里百炼',
   moonshot: 'Moonshot',
   minimax: 'MiniMax',
   openai: 'OpenAI',

@@ -6,7 +6,7 @@
  *     不允许新增报告里没有的违规 —— 否则 AI 幻觉会被当成工具结论。
  *  2. **两种协议覆盖全部主流厂商**：
  *       - OpenAI 兼容 `/chat/completions`：DeepSeek / 智谱 / SiliconFlow / Moonshot /
- *         MiniMax / OpenAI / Gemini（Google 官方提供 OpenAI 兼容端点）
+ *         阿里百炼 / MiniMax / OpenAI / Gemini（Google 官方提供 OpenAI 兼容端点）
  *       - Anthropic 原生 `/v1/messages`：请求体与返回结构都不同，不能用「兼容」糊过去
  *     换厂商只改注册表一行，业务代码不感知。
  *  3. **没有 key 就明说**，不静默降级成"看起来像 AI 其实没调"的假输出。
@@ -50,6 +50,15 @@ const PROVIDERS = {
     baseUrl: 'https://api.minimax.chat/v1',
     model: 'MiniMax-Text-01',
     env: 'MINIMAX_API_KEY',
+    region: 'CN',
+  },
+  dashscope: {
+    // 阿里云百炼（通义千问）。OpenAI 兼容端点必须带 /compatible-mode 前缀，
+    // 官方原生端点是 /api/v1/services/aigc/text-generation/generation，两者不通用。
+    api: 'openai',
+    baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+    model: 'qwen-plus',
+    env: 'DASHSCOPE_API_KEY',
     region: 'CN',
   },
   openai: {

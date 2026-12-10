@@ -171,7 +171,7 @@ node tools/gen-cases.mjs && node --test test/*.test.mjs
 模型只做排序、解释、给改法，系统提示里明确禁止新增报告里没有的违规——否则幻觉会被当成工具结论。
 
 ```bash
-# 默认 DeepSeek，也可换 zhipu / siliconflow / moonshot / minimax / openai / anthropic / gemini
+# 默认 DeepSeek，也可换 zhipu / siliconflow / dashscope / moonshot / minimax / openai / anthropic / gemini
 export DEEPSEEK_API_KEY=sk-...
 node src/cli/index.mjs check cases/case2-violations --ai deepseek
 
