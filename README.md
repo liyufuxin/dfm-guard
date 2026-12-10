@@ -233,10 +233,14 @@ node src/cli/index.mjs verify cases/case2-violations --claim cases/claims/ai-hon
 
 | 厂商 | 模型与版本 | 状态 | 备注 |
 |---|---|---|---|
-| MiniMax | MiniMax 4 | 待实测 | 官方称电路设计场景暂时领先 |
-| DeepSeek | 待定 | 待实测 | |
-| Anthropic | Claude | 待实测 | |
-| OpenAI | 待定 | 待实测 | |
+| DeepSeek | `deepseek-chat` | ✅ 通过 | 3 次全中 4/4 条 P0、0 虚构 |
+| 智谱 | `glm-4-plus` | ✅ 通过 | 3 次全中，靠坐标+特征值命中 |
+| SiliconFlow | `Qwen/Qwen3.6-27B` | ✅ 通过 | 3 次全中；单次约 100s，token 最多 |
+| 阿里百炼 | `qwen-plus` | ✅ 通过 | 3 次全中；16s / 2.1k token，性价比最高 |
+| Moonshot | `moonshot-v1-8k` | ❌ 未通过 | key 有效、账户余额 0（429），非模型能力问题 |
+| MiniMax / OpenAI / Anthropic / Gemini | — | ⬜ 未实测 | 代码已注册，无 key |
+
+完整横评（含规则引擎基线、耗时、token、虚构检测）见 [`docs/15_模型横评.md`](docs/15_模型横评.md)，由脚本从日志生成。
 
 ## 已实现的边界
 

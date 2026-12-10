@@ -1,0 +1,9 @@
+{
+  "provider": "moonshot",
+  "checkedAt": "2026-12-10T14:13:16Z",
+  "keyPrefix": "sk-ms-…",
+  "modelsEndpoint": "ok（key 有效，能列出模型）",
+  "balance": {"available_balance": 0, "voucher_balance": 0, "cash_balance": 0},
+  "chatEndpoint": "429 exceeded_current_quota_error（账户余额不足）",
+  "conclusion": "key 有效；账户余额 0 导致调用被拒。非模型能力问题，充值后可重跑 npm run compat -- moonshot"
+}
