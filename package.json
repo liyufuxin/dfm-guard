@@ -11,10 +11,11 @@
     "dump": "node src/cli/index.mjs dump",
     "check": "node src/cli/index.mjs check",
     "mcp": "node src/cli/index.mjs mcp",
-    "gen:cases": "node tools/gen-cases.mjs",
-    "case:all": "node tools/gen-cases.mjs && node --test test/*.test.mjs",
+    "gen:cases": "node tools/gen-cases.mjs && node tools/gen-expected.mjs",
+    "case:all": "npm run gen:cases && node --test test/*.test.mjs",
     "test": "node --test test/*.test.mjs",
     "demo": "node tools/demo.mjs",
+    "compat": "node tools/run-compat.mjs",
     "verify": "node --test test/*.test.mjs && node tools/demo.mjs",
     "hook": "node src/cli/index.mjs verify"
   },

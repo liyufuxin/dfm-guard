@@ -2,12 +2,22 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
+
+# 连推几笔时只保留最后一次，前一次的运行自动取消——邮件也就只来一封
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
     runs-on: ubuntu-latest
     strategy:
+      # 关掉 fail-fast：一个版本挂掉时其余版本继续跑完。
+      # 之前开着，node 22 一红 18/20 立刻被 cancel，邮件里三个红叉看着像
+      # 三个问题，实际只有一个——排查成本凭空翻倍。
+      fail-fast: false
       matrix:
         node: [18, 20, 22]
     steps:
@@ -23,10 +33,12 @@ jobs:
       - name: Unit tests
         run: npm test
 
-      # 2. 案例工程可重新生成，且生成结果与仓库内一致（防止手工改案例不留痕）
+      # 2. 案例工程 + 期望快照都可重新生成，且生成结果与仓库内一致
+      #    （防止手工改案例/快照不留痕。快照以前是手工落盘的，改夹具忘了重跑
+      #     就会在这里红，2026-12-10 那次 CI 失败即此因。）
       - name: Fixtures are reproducible
         run: |
-          node tools/gen-cases.mjs
+          npm run gen:cases
           git diff --exit-code cases/
 
       # 3. 三个案例的快照与预期一致

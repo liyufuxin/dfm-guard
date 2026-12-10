@@ -10,7 +10,7 @@
     "pcb": "PCB1",
     "pcbFile": "cases/case2-violations/pcb/PCB1.epcb2",
     "pcbCount": 1,
-    "byteLength": 8087,
+    "byteLength": 8089,
     "schematicPages": 0,
     "schematicComponents": 0
   },
@@ -121,17 +121,17 @@
         "unit": "mm",
         "profile": "standard"
       },
-      "message": "走线(VCC, 0.25mm) 与 走线(SIG, 0.25mm) 同层铜间距 0.06mm，低于 standard 档下限 0.09mm",
+      "message": "走线(SIG, 0.25mm) 与 走线(SIG2, 0.25mm) 同层铜间距 0.06mm，低于 standard 档下限 0.09mm",
       "suggestion": "拉开到 0.09mm 以上；密集区可改走内层、或把其中一段并到同网络",
       "ref": "https://www.jlc.com/portal/vtechnology.html",
       "meta": {
         "items": [
-          "走线(VCC, 0.25mm)",
-          "走线(SIG, 0.25mm)"
+          "走线(SIG, 0.25mm)",
+          "走线(SIG2, 0.25mm)"
         ],
         "nets": [
-          "VCC",
-          "SIG"
+          "SIG",
+          "SIG2"
         ],
         "netKnown": true
       }

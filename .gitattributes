@@ -1,0 +1,6 @@
+# 案例夹具是逐字节比对的（报告里带 byteLength），行尾一旦被转换，
+# Windows 上生成的快照就会和 Linux CI 对不上。故禁掉 cases/ 的文本转换。
+cases/** -text
+
+# 其余源码统一 LF，避免跨平台 diff 噪音
+* text=auto eol=lf
