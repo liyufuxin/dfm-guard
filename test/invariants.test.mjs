@@ -11,7 +11,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildReport } from '../src/core/report.mjs';
 
-const PROJECTS = ['cases/case1-clean', 'cases/case2-violations', 'examples/real-555-board'];
+const PROJECTS = ['cases/case1-clean', 'cases/case2-violations', 'examples/real-555-board', 'examples/real-555-defects', 'examples/real-555-fixed'];
 const PROFILES = [
   { copperOz: 1, solderMask: 'green' },
   { copperOz: 2, solderMask: 'white' },

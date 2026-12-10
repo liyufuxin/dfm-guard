@@ -21,7 +21,9 @@
     "web:verify": "node tools/verify-web.mjs",
     "ai": "node --env-file-if-exists=work/keys.env src/cli/index.mjs",
     "verify": "node --test test/*.test.mjs && node tools/demo.mjs",
-    "hook": "node src/cli/index.mjs verify"
+    "hook": "node src/cli/index.mjs verify",
+    "gen:real": "node tools/gen-real-defects.mjs",
+    "render": "node tools/render-board.mjs"
   },
   "keywords": [
     "easyeda",
