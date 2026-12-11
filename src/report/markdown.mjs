@@ -71,5 +71,27 @@ export function renderMarkdown(report) {
   const refs = [...new Set(findings.map((f) => f.ref))];
   for (const r of refs) lines.push(`- ${r}`);
   lines.push('');
+
+  // 提单备注：把 P0 压成一段可以直接贴进打样备注/邮件的话。
+  // 只搬报告里已有的坐标与数值，不额外加判断。
+  const p0 = findings.filter((f) => f.severity === 'P0');
+  if (p0.length) {
+    lines.push('## 给板厂的备注（可复制）');
+    lines.push('');
+    lines.push('```text');
+    lines.push(`工程：${project.name} / ${project.pcb}`);
+    lines.push(`工艺：${process.copperOz}oz · ${process.solderMask} 阻焊`);
+    lines.push(`自查结论：${summary.P0} 处已知超能力项，打样前请确认下列位置是否接受或需加价：`);
+    for (const f of p0) {
+      lines.push(
+        `- ${f.ruleId} @ (${f.location.x}, ${f.location.y})mm${f.layer ? ` ${f.layer}` : ''}：${f.measured.value}${f.measured.unit}（下限 ${f.threshold.min}${f.threshold.unit}）`
+      );
+    }
+    lines.push('');
+    lines.push('以上由 dfm-guard 离线自查得出，非厂家报价依据，最终以工程审核为准。');
+    lines.push('```');
+    lines.push('');
+  }
+
   return lines.join('\n');
 }

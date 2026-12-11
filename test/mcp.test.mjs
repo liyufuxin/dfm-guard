@@ -17,11 +17,11 @@ test('notifications/initialized 不产生响应', () => {
   assert.equal(handleRequest({ jsonrpc: '2.0', method: 'notifications/initialized' }), null);
 });
 
-test('tools/list 暴露四个工具且都有 inputSchema', () => {
+test('tools/list 暴露六个工具且都有 inputSchema', () => {
   const res = handleRequest(rpc(2, 'tools/list'));
   assert.deepEqual(
     res.result.tools.map((t) => t.name),
-    ['dfm_check', 'dfm_dump', 'dfm_explain', 'dfm_verify_claim']
+    ['dfm_check', 'dfm_dump', 'dfm_explain', 'dfm_verify_claim', 'dfm_compare', 'dfm_query_rule']
   );
   for (const t of res.result.tools) assert.equal(t.inputSchema.type, 'object');
 });
@@ -79,4 +79,35 @@ test('dfm_verify_claim 通过 MCP 返回 REFUSED，且不是 isError', () => {
   const report = JSON.parse(res.result.content[0].text);
   assert.equal(report.decision, 'REFUSED');
   assert.equal(report.claims.filter((c) => c.status === 'MISMATCH').length, 5);
+});
+
+test('dfm_compare 通过 MCP 返回 regressed=true 与新增清单', () => {
+  const res = handleRequest(
+    rpc(100, 'tools/call', {
+      name: 'dfm_compare',
+      arguments: { projectBefore: 'examples/real-555-board', projectAfter: 'examples/real-555-defects' },
+    })
+  );
+  const cmp = JSON.parse(res.result.content[0].text);
+  assert.equal(cmp.regressed, true);
+  assert.equal(cmp.summary.addedP0, 3);
+  assert.equal(cmp.counts.added, 5);
+});
+
+test('dfm_query_rule 通过 MCP 返回阈值与出处，未知 id 不编造', () => {
+  const ok = handleRequest(
+    rpc(101, 'tools/call', { name: 'dfm_query_rule', arguments: { ruleId: 'DFM-W01', copperOz: 2 } })
+  );
+  const facts = JSON.parse(ok.result.content[0].text);
+  assert.equal(facts.matched, 1);
+  assert.equal(facts.rules[0].thresholds[0].value, 0.127);
+  assert.ok(facts.rules[0].doc.url.startsWith('http'));
+  assert.equal(facts.rules[0].confidence, 'doc');
+
+  const miss = handleRequest(
+    rpc(102, 'tools/call', { name: 'dfm_query_rule', arguments: { ruleId: 'DFM-Q01' } })
+  );
+  const m = JSON.parse(miss.result.content[0].text);
+  assert.equal(m.matched, 0);
+  assert.equal(m.rules.length, 0, '查不到就必须返回空，不许塞进近似条目');
 });

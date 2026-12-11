@@ -10,12 +10,16 @@ import { loadBoard } from '../reader/project.mjs';
 import { summarize } from '../reader/model.mjs';
 import { renderMarkdown } from '../report/markdown.mjs';
 import { buildReport } from '../core/report.mjs';
+import { compareReports } from '../core/compare.mjs';
+import { renderCompareMarkdown } from '../report/compare-md.mjs';
+import { makeProfile } from '../rules/index.mjs';
+import { queryRules, renderRuleText } from '../rules/query.mjs';
 import { verify } from '../verify/gate.mjs';
 import { renderVerifyMarkdown } from '../verify/report.mjs';
 
 export { buildReport };
 
-const SERVER_INFO = { name: 'dfm-guard', version: '0.3.0' };
+const SERVER_INFO = { name: 'dfm-guard', version: '0.4.0' };
 const PROTOCOL_VERSION = '2024-11-05';
 
 const TOOLS = [
@@ -77,6 +81,39 @@ const TOOLS = [
       required: ['project', 'claimsFile'],
     },
   },
+  {
+    name: 'dfm_compare',
+    description:
+      '对比两个版本的 DFM 风险差异（改前 vs 改后）：返回新增 / 消失 / 同一处变化 三组，以及 regressed 标志。regressed=true 表示改后引入了原来没有的 P0，迭代时必须先解释这处新增再继续。容差默认 1mm：同一规则内坐标距离 ≤ 容差视为同一处问题，超出则拆成"消失+新增"，工具不猜测它是被移动了。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        projectBefore: { type: 'string', description: '改前：工程目录或 .eprj3 文件路径' },
+        projectAfter: { type: 'string', description: '改后：工程目录或 .eprj3 文件路径' },
+        copperOz: { type: 'number', default: 1 },
+        solderMask: { type: 'string', default: 'green' },
+        tolerance: { type: 'number', description: '同一问题的坐标容差（mm），默认 1', default: 1 },
+        format: { type: 'string', description: 'json（默认）或 md', default: 'json' },
+      },
+      required: ['projectBefore', 'projectAfter'],
+    },
+  },
+  {
+    name: 'dfm_query_rule',
+    description:
+      '查询 DFM 规则的阈值与出处，返回结构化事实：规则ID、级别、依据说明、当前工艺档下的具体阈值、来源文档标题与链接、抓取日期、置信度（doc/industry/assumption）。可传 ruleId 精确查，也可传 query 用中文关键词模糊查。只返回已收录的事实，查不到返回 found=false 与 missing 说明——不会编造阈值。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ruleId: { type: 'string', description: '如 DFM-W01；不传则返回全部规则' },
+        query: { type: 'string', description: '中文关键词，如"线宽""阻焊桥""Mark"' },
+        copperOz: { type: 'number', default: 1 },
+        solderMask: { type: 'string', default: 'green' },
+        format: { type: 'string', description: 'json（默认）或 md', default: 'json' },
+      },
+      required: [],
+    },
+  },
 ];
 
 /** 纯函数式处理一次 JSON-RPC 请求，返回响应对象（或 null 表示通知） */
@@ -133,6 +170,31 @@ export function handleRequest(req) {
         });
         const fmt = args.format === 'md' ? renderVerifyMarkdown(report) : JSON.stringify(report, null, 2);
         return textResult(id, fmt);
+      }
+      if (name === 'dfm_compare') {
+        const before = buildReport({
+          project: args.projectBefore,
+          copperOz: args.copperOz ?? 1,
+          solderMask: args.solderMask || 'green',
+        });
+        const after = buildReport({
+          project: args.projectAfter,
+          copperOz: args.copperOz ?? 1,
+          solderMask: args.solderMask || 'green',
+        });
+        const cmp = compareReports(before, after, { tolerance: args.tolerance ?? 1 });
+        return textResult(
+          id,
+          args.format === 'md' ? renderCompareMarkdown(cmp) : JSON.stringify(cmp, null, 2)
+        );
+      }
+      if (name === 'dfm_query_rule') {
+        const profile = makeProfile({
+          copperOz: args.copperOz ?? 1,
+          solderMask: args.solderMask || 'green',
+        });
+        const res = queryRules({ ruleId: args.ruleId, q: args.query, profile });
+        return textResult(id, args.format === 'md' ? renderRuleText(res) : JSON.stringify(res, null, 2));
       }
       return rpcError(id, -32602, `未知工具：${name}`);
     } catch (e) {

@@ -1,0 +1,134 @@
+{
+  "before": {
+    "project": {
+      "dir": "examples/real-555-defects",
+      "name": "Bridgeguard 555 Breath LED",
+      "pcb": "PCB1",
+      "pcbFile": "examples/real-555-defects/pcb/PCB1.epcb2",
+      "pcbCount": 1,
+      "byteLength": 977229,
+      "schematicPages": 1,
+      "schematicComponents": 18
+    },
+    "process": {
+      "profile": "standard",
+      "copperOz": 1,
+      "solderMask": "green",
+      "maskBridgeMin": 0.1,
+      "minTrackWidth": 0.09
+    },
+    "summary": {
+      "P0": 3,
+      "P1": 1,
+      "P2": 1,
+      "total": 5,
+      "verdict": "FAIL"
+    }
+  },
+  "after": {
+    "project": {
+      "dir": "examples/real-555-defects",
+      "name": "Bridgeguard 555 Breath LED",
+      "pcb": "PCB1",
+      "pcbFile": "examples/real-555-defects/pcb/PCB1.epcb2",
+      "pcbCount": 1,
+      "byteLength": 977229,
+      "schematicPages": 1,
+      "schematicComponents": 18
+    },
+    "process": {
+      "profile": "2oz-white",
+      "copperOz": 2,
+      "solderMask": "white",
+      "maskBridgeMin": 0.2,
+      "minTrackWidth": 0.127
+    },
+    "summary": {
+      "P0": 7,
+      "P1": 0,
+      "P2": 1,
+      "total": 8,
+      "verdict": "FAIL"
+    }
+  },
+  "tolerance": 1,
+  "processChanged": true,
+  "verdict": "REGRESSED",
+  "counts": {
+    "unchanged": 4,
+    "added": 4,
+    "removed": 1,
+    "changed": 0
+  },
+  "added": [
+    {
+      "ruleId": "DFM-R01",
+      "severity": "P0",
+      "layer": "TOP",
+      "x": 6.894,
+      "y": 11.497,
+      "measured": 0.1996,
+      "unit": "mm",
+      "threshold": 0.2,
+      "message": "焊盘 B6(?) 与 A8(?) 间距 0.1996mm，低于 white 油 / 2oz 的阻焊桥下限 0.2mm"
+    },
+    {
+      "ruleId": "DFM-W02",
+      "severity": "P0",
+      "layer": "TOP",
+      "x": 29.654,
+      "y": 11.779,
+      "measured": 0.0919,
+      "unit": "mm",
+      "threshold": 0.127,
+      "message": "焊盘1(CV) 与 过孔(GND) 同层铜间距 0.092mm，低于 2oz-white 档下限 0.127mm"
+    },
+    {
+      "ruleId": "DFM-W02",
+      "severity": "P0",
+      "layer": "TOP",
+      "x": 17.494,
+      "y": 14.389,
+      "measured": 0.1115,
+      "unit": "mm",
+      "threshold": 0.127,
+      "message": "焊盘2(PROG) 与 过孔(GND) 同层铜间距 0.111mm，低于 2oz-white 档下限 0.127mm"
+    },
+    {
+      "ruleId": "DFM-W02",
+      "severity": "P0",
+      "layer": "TOP",
+      "x": 11.593,
+      "y": 14.141,
+      "measured": 0.1259,
+      "unit": "mm",
+      "threshold": 0.127,
+      "message": "焊盘1(CC1) 与 过孔(GND) 同层铜间距 0.126mm，低于 2oz-white 档下限 0.127mm"
+    }
+  ],
+  "removed": [
+    {
+      "ruleId": "DFM-C01",
+      "severity": "P1",
+      "layer": "TOP",
+      "x": 36.259,
+      "y": 22.289,
+      "measured": 0.2032,
+      "unit": "mm",
+      "threshold": 0.3,
+      "message": "电源网络 VCC 最细一段只有 0.203mm；按 1A、温升 10°C 需 ≥0.3mm"
+    }
+  ],
+  "changed": [],
+  "summary": {
+    "addedP0": 4,
+    "addedP1": 0,
+    "addedP2": 0,
+    "removedP0": 0,
+    "removedP1": 1,
+    "removedP2": 0,
+    "worsened": 0,
+    "eased": 0
+  },
+  "regressed": true
+}

@@ -77,6 +77,9 @@ Market Garden（1944，蒙哥马利）失败的原因不在兵力，而在**验�
 | `DFM-P01` | P1 | 孤铜（铺铜保留孤岛） | 设置 `keepIsland` 即报 | 工程经验 |
 | `DFM-C01` | P1 | 电源网络载流线宽 | IPC-2221 外层，默认 1A / 温升 10°C → 0.30mm | IPC-2221 + 工程经验 |
 | `DFM-N01` | P1 | 原理图先行（设计来源） | 四种情形，见 `docs/14` | 流程约束 |
+| `DFM-A01` | P2/P1 | 贴装基准点（Mark） | 直径 1mm · 距板边 3.5mm · 建议 ≥3 个 | IPC-7351 通行做法 |
+| `DFM-A02` | P1/P0 | 贴片器件到板边 | 0.5mm（超出板框即 P0） | 官方拼板能力 |
+| `DFM-A03` | P2 | 钢网开窗面积比 | 0.66（按 0.12mm 钢网算） | IPC-7525 通行值 |
 
 几何判定里的估算项（文字外框按 `0.62×字号` 估算、板框按外接矩形）在 finding 里标 `evidence: heuristic`，
 不冒充官方规格。
@@ -124,6 +127,17 @@ node src/cli/index.mjs check cases/case2-violations --json
 # Markdown 整改清单（可直接贴给人看）
 node src/cli/index.mjs check cases/case2-violations --format md --copper 2 --solder-mask white
 
+# 版本对比：改完是修好了还是又弄坏了（新增 P0 → 退出码 1）
+node src/cli/index.mjs compare examples/real-555-board examples/real-555-defects
+
+# 换工艺档对比：同一块板，绿油 → 白油会多出哪些风险
+node src/cli/index.mjs compare examples/real-555-defects examples/real-555-defects \
+  --solder-mask green --copper-b 2 --solder-mask-b white
+
+# 查规则阈值与出处（事实查询，不调模型）
+node src/cli/index.mjs rule --id DFM-R01 --copper 2 --solder-mask white
+node src/cli/index.mjs rule --q 阻焊桥 --json
+
 # 作为 MCP server 启动，供任意 Agent 调用
 node src/cli/index.mjs mcp
 
@@ -134,9 +148,9 @@ node tools/demo.mjs
 node tools/gen-cases.mjs && node --test test/*.test.mjs
 ```
 
-退出码：`0` 无 P0 / `1` 有 P0 / `2` 用法或读取错误。
+退出码：`0` 无 P0（对比时=无回归） / `1` 有 P0（对比时=引入新 P0） / `2` 用法或读取错误 / `3` 规则查询未命中。
 
-`node tools/demo.mjs` 会写出 `reports/demo/SUMMARY.md` 与六份报告（3 个 DFM 场景 + 3 个声明核验场景，`.md` 人读 / `.json` 机读），
+`node tools/demo.mjs` 会写出 `reports/demo/SUMMARY.md` 与九份报告（3 个 DFM 场景 + 3 个声明核验 + 3 个版本对比，`.md` 人读 / `.json` 机读），外加 1 份规则溯源查询，
 是给评审的最短复现路径：一条命令、零依赖、不联网。
 
 ## 作为 MCP 工具接入 Agent
@@ -154,7 +168,7 @@ node tools/gen-cases.mjs && node --test test/*.test.mjs
 }
 ```
 
-暴露四个工具：
+暴露六个工具：
 
 | 工具 | 入参 | 返回 |
 |---|---|---|
@@ -162,6 +176,8 @@ node tools/gen-cases.mjs && node --test test/*.test.mjs
 | `dfm_dump` | `project` | 板级统计（图元数量、最小线宽/环宽、板框尺寸、解析警告） |
 | `dfm_explain` | `project`, `copperOz?`, `solderMask?` | Markdown 整改清单，按 P0→P2 分组 |
 | `dfm_verify_claim` | `project`, `claimsFile`, `baseline?`, `explain?`, `allowUnverified?` | 声明核验报告：`decision` + 逐条「声明 vs 外部实测」 |
+| `dfm_compare` | `projectBefore`, `projectAfter`, `tolerance?` | 新增 / 消失 / 变化的差异清单 + `regressed` 标志（新增 P0 = 回归） |
+| `dfm_query_rule` | `ruleId?`, `query?`, `copperOz?`, `solderMask?` | 规则阈值 + 依据 + 出处链接 + 抓取日期 + 置信度；查不到就 `found:false`，不编造 |
 
 工具错误以 `isError: true` 返回，不会让 Agent 侧崩溃；未知方法/工具返回标准 JSON-RPC 错误码。
 
@@ -251,8 +267,11 @@ case6–8 是同一块板的三态：**客户端画出的真实工程 → 只改
 
 - ✅ 读取 `.eprj3` 工程的 PCB 源数据（只读，不修改用户工程，不启动客户端）
 - ✅ 源单位 mil → mm 统一换算（`.epcb2` 长度单位是 mil，见 `docs/07_源格式与单位.md`）
-- ✅ 12 条规则（11 条工艺 + 1 条流程 `DFM-N01` 原理图先行），支持 1oz/2oz、绿油/白油/黑油 工艺档位切换；
-  载流规则 `DFM-C01` 的电流与允许温升可配（`powerNetCurrent` / `tempRise`）
+- ✅ 15 条规则（11 条裸板工艺 + 1 条流程 `DFM-N01` 原理图先行 + 3 条装配级 `DFM-A01/A02/A03`），
+  支持 1oz/2oz、绿油/白油/黑油 工艺档位切换；载流规则 `DFM-C01` 的电流与允许温升可配
+- ✅ 每条规则登记出处（`src/rules/catalog.mjs`）：文档标题 + 链接 + 抓取日期 + 置信度
+  （`doc` 对得上能力表 / `industry` 行业通行值 / `assumption` 本项目假设），缺出处 CI 直接红
+- ✅ 版本对比 `compare`：迭代后"修好了几处 / 又弄坏了几处"用确定性 diff 说清，新增 P0 退出码 1
 - ✅ 结构化 JSON 报告 + 退出码，可直接进 CI
 - ⚠️ 文字外框是估算（`0.62×字号`），丝印相关结论标 `heuristic`
 - ⚠️ 板边距离按板框外接矩形计算；异形板与内腔会偏保守，未做精确轮廓
@@ -282,16 +301,20 @@ eda-dfm-guard/
 │   └── 14_原理图先行规矩.md   DFM-N01 判据、字段来源、原理图→PCB 落地路径
 ├── src/
 │   ├── core/report.mjs    报告组装（CLI / MCP 共用，输出结构唯一）
+│   ├── core/compare.mjs   版本对比：同 ruleId 内贪心最近配对，超容差拆成消失+新增
 │   ├── reader/            epcb2 / esch2 解析 · 单位换算 · 几何 · 中间模型 · 工程装载
-│   ├── rules/             12 条规则（11 条工艺 + DFM-N01 流程）+ 工艺档位
-│   ├── report/markdown.mjs  Markdown 渲染
-│   ├── mcp/server.mjs     MCP server（stdio，JSON-RPC，4 个工具）
+│   ├── rules/             15 条规则（11 裸板 + N01 流程 + 3 装配）+ 工艺档位
+│   ├── rules/catalog.mjs  规则溯源目录：每条规则的依据 / 出处 / 抓取日期 / 置信度
+│   ├── rules/query.mjs    规则事实查询（只读 catalog + profile，不调模型）
+│   ├── report/markdown.mjs  Markdown 渲染（含「给板厂的备注」可复制段）
+│   ├── report/compare-md.mjs 版本对比的 Markdown 渲染
+│   ├── mcp/server.mjs     MCP server（stdio，JSON-RPC，6 个工具）
 │   ├── verify/            外部验证钩子：facts（独立重算）/ claims / gate / report
-│   └── cli/               dump / check / baseline / verify / mcp
+│   └── cli/               dump / check / baseline / verify / compare / rule / mcp
 ├── tools/gen-cases.mjs    纯文本生成案例工程（不依赖 EDA）
 ├── tools/gen-real-defects.mjs  从真实工程派生「5 处真实缺陷」与「修复版」
 ├── tools/render-board.mjs      把工程画成 SVG，并在图上标出问题位置
-├── tools/demo.mjs         一键复现（生成案例 → 3 DFM + 3 声明核验 → 报告）
+├── tools/demo.mjs         一键复现（生成案例 → 3 DFM + 3 声明核验 + 3 版本对比 + 1 溯源查询 → 报告）
 ├── skill/dfm-verify-hook/ 可挂载 Skill 包（Agent 用：何时挂、怎么跑、拒绝后怎么办）
 ├── cases/                 三个可运行案例 + expected 快照
 ├── examples/real-555-board/    EDA 4.1.126 写出的真实工程：18 器件 / 69 焊盘 / 425 段走线（非手写）
@@ -299,7 +322,7 @@ eda-dfm-guard/
 ├── examples/real-555-fixed/    按报告建议改完 → PASS
 ├── reports/demo/          演示输出（SUMMARY.md + 三份报告）
 ├── reports/img/           板图（SVG，问题位置带红圈）
-└── test/                  83 条单测（数据层 / 规则 / 案例 / MCP / AI 层 / 验证钩子 / 真实缺陷样本）
+└── test/                  107 条单测（数据层 / 规则 / 装配 / 溯源 / 对比 / 案例 / MCP / AI 层 / 验证钩子 / 真实缺陷）
 ```
 
 ## 已知限制（如实标注）

@@ -1,0 +1,42 @@
+{
+  "profile": "2oz-white",
+  "mode": "id",
+  "query": "DFM-R01",
+  "matched": 1,
+  "rules": [
+    {
+      "id": "DFM-R01",
+      "title": "焊盘间距（阻焊桥）",
+      "severity": "P0",
+      "evidence": "spec",
+      "found": true,
+      "profile": "2oz-white",
+      "basis": "阻焊桥是两焊盘之间那道油。桥太窄在显影时会被冲掉，露铜连锡。下限随油色（白/黑油更难做）与铜厚（2oz 侧蚀更重）取最严的一条。",
+      "confidence": "doc",
+      "clause": "阻焊桥最小宽度",
+      "doc": {
+        "title": "嘉立创 PCB 工艺能力表",
+        "url": "https://www.jlc.com/portal/appointCapability.html",
+        "fetched": "2026-12-08"
+      },
+      "ref": "https://www.jlc.com/portal/appointCapability.html",
+      "thresholds": [
+        {
+          "key": "maskBridgeMin",
+          "label": "阻焊桥下限（随油色/铜厚联动）",
+          "value": 0.2,
+          "unit": "mm",
+          "profile": "2oz-white"
+        },
+        {
+          "key": "minPadGap",
+          "label": "焊盘间距下限（同值）",
+          "value": 0.2,
+          "unit": "mm",
+          "profile": "2oz-white"
+        }
+      ]
+    }
+  ],
+  "missing": []
+}

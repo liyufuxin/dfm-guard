@@ -1,0 +1,133 @@
+{
+  "before": {
+    "project": {
+      "dir": "examples/real-555-defects",
+      "name": "Bridgeguard 555 Breath LED",
+      "pcb": "PCB1",
+      "pcbFile": "examples/real-555-defects/pcb/PCB1.epcb2",
+      "pcbCount": 1,
+      "byteLength": 977229,
+      "schematicPages": 1,
+      "schematicComponents": 18
+    },
+    "process": {
+      "profile": "standard",
+      "copperOz": 1,
+      "solderMask": "green",
+      "maskBridgeMin": 0.1,
+      "minTrackWidth": 0.09
+    },
+    "summary": {
+      "P0": 3,
+      "P1": 1,
+      "P2": 1,
+      "total": 5,
+      "verdict": "FAIL"
+    }
+  },
+  "after": {
+    "project": {
+      "dir": "examples/real-555-fixed",
+      "name": "Bridgeguard 555 Breath LED",
+      "pcb": "PCB1",
+      "pcbFile": "examples/real-555-fixed/pcb/PCB1.epcb2",
+      "pcbCount": 1,
+      "byteLength": 977228,
+      "schematicPages": 1,
+      "schematicComponents": 18
+    },
+    "process": {
+      "profile": "standard",
+      "copperOz": 1,
+      "solderMask": "green",
+      "maskBridgeMin": 0.1,
+      "minTrackWidth": 0.09
+    },
+    "summary": {
+      "P0": 0,
+      "P1": 0,
+      "P2": 0,
+      "total": 0,
+      "verdict": "PASS"
+    }
+  },
+  "tolerance": 1,
+  "processChanged": false,
+  "verdict": "IMPROVED",
+  "counts": {
+    "unchanged": 0,
+    "added": 0,
+    "removed": 5,
+    "changed": 0
+  },
+  "added": [],
+  "removed": [
+    {
+      "ruleId": "DFM-S01",
+      "severity": "P0",
+      "layer": "TOP_SILK",
+      "x": 28.702,
+      "y": 5.992,
+      "measured": 0,
+      "unit": "mm",
+      "threshold": 0.15,
+      "message": "丝印「C2」压住焊盘 2，开窗处丝印会被擦除或残留成白斑"
+    },
+    {
+      "ruleId": "DFM-V02",
+      "severity": "P0",
+      "layer": "VIA",
+      "x": 24.194,
+      "y": 8.827,
+      "measured": 0.0178,
+      "unit": "mm",
+      "threshold": 0.05,
+      "message": "过孔环宽仅 0.018mm（外径 0.34 / 内径 0.305），钻孔对位一偏就破环"
+    },
+    {
+      "ruleId": "DFM-W01",
+      "severity": "P0",
+      "layer": "TOP",
+      "x": 11.165,
+      "y": 13.68,
+      "measured": 0.0762,
+      "unit": "mm",
+      "threshold": 0.09,
+      "message": "走线宽度 0.076mm 低于 standard 档下限 0.09mm"
+    },
+    {
+      "ruleId": "DFM-C01",
+      "severity": "P1",
+      "layer": "TOP",
+      "x": 36.259,
+      "y": 22.289,
+      "measured": 0.2032,
+      "unit": "mm",
+      "threshold": 0.3,
+      "message": "电源网络 VCC 最细一段只有 0.203mm；按 1A、温升 10°C 需 ≥0.3mm"
+    },
+    {
+      "ruleId": "DFM-S02",
+      "severity": "P2",
+      "layer": "TOP_SILK",
+      "x": 23.98,
+      "y": 1.883,
+      "measured": 0.762,
+      "unit": "mm",
+      "threshold": 1,
+      "message": "丝印「R6」字高 0.762mm 小于 1mm，印出来糊"
+    }
+  ],
+  "changed": [],
+  "summary": {
+    "addedP0": 0,
+    "addedP1": 0,
+    "addedP2": 0,
+    "removedP0": 3,
+    "removedP1": 1,
+    "removedP2": 1,
+    "worsened": 0,
+    "eased": 0
+  },
+  "regressed": false
+}

@@ -22,6 +22,13 @@ export const DEFAULT_PROFILE = {
   copperToEdge: 0.2, // 锣边到铜
   powerNetCurrent: 1, // A，电源网络载流假设值（C01 用，可被 --current 覆盖）
   tempRise: 10, // °C，允许温升（C01 用）
+  // ── 装配级（A 组）：画得出 ≠ 贴得出 ──
+  componentToEdge: 0.5, // mm，贴片器件焊盘群到板边（拼板 V 割边按 3mm 收紧）
+  stencilThickness: 0.12, // mm，钢网厚度（无特殊要求时的常规值）
+  minAreaRatio: 0.66, // 钢网开窗面积比下限（IPC-7525 公开应用指南常用值）
+  markDia: 1.0, // mm，Mark 点直径
+  markToEdge: 3.5, // mm，Mark 点到板边
+  minMarks: 3, // 个，拼板贴装建议的对角 Mark 数量
 };
 
 // 电源/回流网络：只对这些网络做载流校验，避免把信号节点当成电源
@@ -67,6 +74,7 @@ const refs = {
   tech: 'https://www.jlc.com/portal/vtechnology.html',
   via: 'http://jlc.com/portal/q6i48279.html',
   flow: 'https://prodocs.lceda.cn/',
+  ipc: 'https://www.ipc.org/',
 };
 
 function finding(rule, profile, extra) {
@@ -657,6 +665,150 @@ export const rules = [
         );
       }
       return out;
+    },
+  },
+  {
+    id: 'DFM-A01',
+    severity: 'P2',
+    evidence: 'heuristic',
+    title: '贴装基准点（Mark）',
+    ref: refs.capability,
+    check(model, profile) {
+      const outline = model.outline.box;
+      if (!outline) return [];
+      const MARK = /^(FID|FIDUCIAL|MARK|MK)\d*$/i;
+      const marks = model.pads.filter((p) => {
+        if (!p.box) return false;
+        const des = p.componentIndex != null ? model.components[p.componentIndex]?.designator : '';
+        return MARK.test(String(p.num || '')) || MARK.test(String(des || ''));
+      });
+      if (!marks.length) {
+        // 单板贴装可以完全不做 Mark（厂家用自己的工具孔/板边定位）。
+        // 所以"没有 Mark"不是缺陷，不报——否则每块板都会多一条无用提示。
+        return [];
+      }
+      const out = [];
+      for (const p of marks) {
+        const d = Math.min(p.box.w, p.box.h);
+        const toEdge = minDistanceToEdges(p.box, edgeBands(outline));
+        const diaBad = d < profile.markDia * 0.8;
+        if (!diaBad && toEdge >= profile.markToEdge) continue;
+        out.push(
+          finding(this, profile, {
+            severity: 'P1',
+            layer: p.layer,
+            x: p.box.cx,
+            y: p.box.cy,
+            measured: round(diaBad ? d : toEdge, 3),
+            min: diaBad ? profile.markDia : profile.markToEdge,
+            message: `Mark 点 ${p.num} ${diaBad ? `直径 ${round(d, 3)}mm` : `距板边 ${round(toEdge, 3)}mm`}，不满足贴装机视觉识别要求`,
+            suggestion: 'Mark 直径 1mm（±0.05），距板边 ≥3.5mm，周围 2mm 净空',
+            meta: { meta: { dia: round(d, 3), toEdge: round(toEdge, 3) } },
+          })
+        );
+      }
+      if (marks.length < profile.minMarks) {
+        out.push(
+          finding(this, profile, {
+            severity: 'P2',
+            layer: 'TOP',
+            x: outline.cx,
+            y: outline.cy,
+            measured: marks.length,
+            min: profile.minMarks,
+            unit: '个',
+            message: `只有 ${marks.length} 个 Mark 点，拼板贴装通常要求 ≥${profile.minMarks} 个`,
+            suggestion: '在对角补到 3 个，其中一个偏移 0.5mm 打破对称，防止贴装机镜像放反',
+            meta: { meta: { marks: marks.length } },
+          })
+        );
+      }
+      return out;
+    },
+  },
+  {
+    id: 'DFM-A02',
+    severity: 'P1',
+    evidence: 'spec',
+    title: '贴片器件到板边距离',
+    ref: refs.capability,
+    check(model, profile) {
+      const outline = model.outline.box;
+      if (!outline) return [];
+      const bands = edgeBands(outline);
+      const groups = new Map();
+      for (const pad of model.pads) {
+        if (!pad.box || pad.componentIndex == null) continue;
+        const g = groups.get(pad.componentIndex) || {
+          des: model.components[pad.componentIndex]?.designator || `#${pad.componentIndex}`,
+          minx: Infinity,
+          miny: Infinity,
+          maxx: -Infinity,
+          maxy: -Infinity,
+        };
+        g.minx = Math.min(g.minx, pad.box.x);
+        g.miny = Math.min(g.miny, pad.box.y);
+        g.maxx = Math.max(g.maxx, pad.box.x + pad.box.w);
+        g.maxy = Math.max(g.maxy, pad.box.y + pad.box.h);
+        groups.set(pad.componentIndex, g);
+      }
+      const out = [];
+      for (const g of groups.values()) {
+        const box = { x: g.minx, y: g.miny, w: g.maxx - g.minx, h: g.maxy - g.miny };
+        const d = minDistanceToEdges(box, bands);
+        if (d >= profile.componentToEdge) continue;
+        out.push(
+          finding(this, profile, {
+            severity: d < 0 ? 'P0' : 'P1',
+            layer: 'TOP',
+            x: box.x + box.w / 2,
+            y: box.y + box.h / 2,
+            measured: Math.max(d, 0),
+            min: profile.componentToEdge,
+            message:
+              d < 0
+                ? `器件 ${g.des} 的焊盘超出板框 ${round(-d, 3)}mm`
+                : `器件 ${g.des} 焊盘距板边 ${round(d, 3)}mm，低于贴装下限 ${profile.componentToEdge}mm`,
+            suggestion: `内移到 ≥${profile.componentToEdge}mm；拼板 V 割边需 ≥3mm，否则回流后分板会崩边`,
+            meta: { meta: { designator: g.des } },
+          })
+        );
+      }
+      return out.slice(0, 6);
+    },
+  },
+  {
+    id: 'DFM-A03',
+    severity: 'P2',
+    evidence: 'spec',
+    title: '钢网开窗面积比',
+    ref: refs.ipc,
+    check(model, profile) {
+      const t = profile.stencilThickness || 0.12;
+      const min = profile.minAreaRatio || 0.66;
+      const bad = [];
+      for (const p of model.pads) {
+        if (p.through || !p.box) continue; // 插件孔不走钢网
+        const w = p.box.w;
+        const h = p.box.h;
+        if (!(w > 0) || !(h > 0)) continue;
+        const ratio = (w * h) / (2 * (w + h) * t);
+        if (ratio < min) bad.push({ p, ratio, w, h });
+      }
+      bad.sort((a, b) => a.ratio - b.ratio);
+      return bad.slice(0, 5).map(({ p, ratio, w, h }) =>
+        finding(this, profile, {
+          layer: p.layer,
+          x: p.box.cx,
+          y: p.box.cy,
+          measured: round(ratio, 3),
+          min,
+          unit: 'ratio',
+          message: `焊盘 ${p.num}（${round(w, 2)}×${round(h, 2)}mm）开窗面积比 ${round(ratio, 2)}，低于 ${min}：锡膏转移不足，易少锡/虚焊`,
+          suggestion: '钢网改 0.1mm，或开窗内缩 10%；面积比低于 0.5 时需改用阶梯钢网',
+          meta: { meta: { pad: p.num, w: round(w, 3), h: round(h, 3) } },
+        })
+      );
     },
   },
 ];

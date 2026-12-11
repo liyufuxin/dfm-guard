@@ -5,16 +5,24 @@
  *   check    <项目路径> [选项]           跑 DFM 规则，P0 => 退出码 1
  *   baseline <项目路径> [--out f]        生成锁定项基线快照
  *   verify   <项目路径> --claim f        外部验证钩子：核对 AI 声明，不一致则拒绝签字
+ *   compare  <改前> <改后> [选项]        版本对比：新增 P0 => 退出码 1（可挂 CI）
+ *   rule     [--id DFM-x01] [--q 关键词] 查规则阈值与出处（事实查询，不调模型）
  *   mcp                                  以 MCP server（stdio）启动，供任意 Agent 调用
  *
  * check  选项：--json  --format md  --copper 1|2  --solder-mask green|white|black|blue|red
  * verify 选项：--claim f  --baseline f  --explain f  --allow-unverified  --with-dfm  --json  --format md
+ * compare 选项：--json  --format md  --out f  --tolerance 1.0  --copper 1|2  --solder-mask
+ * rule   选项：--id DFM-W01  --q 线宽  --list  --json  --copper 1|2  --solder-mask
  */
 import { writeFileSync } from 'node:fs';
 import { loadBoard } from '../reader/project.mjs';
 import { summarize } from '../reader/model.mjs';
 import { buildReport } from '../core/report.mjs';
+import { compareReports } from '../core/compare.mjs';
 import { renderMarkdown } from '../report/markdown.mjs';
+import { renderCompareMarkdown } from '../report/compare-md.mjs';
+import { makeProfile } from '../rules/index.mjs';
+import { queryRules, renderRuleText } from '../rules/query.mjs';
 import { startStdio } from '../mcp/server.mjs';
 import { interpret } from '../ai/interpret.mjs';
 import { verify, buildBaseline } from '../verify/gate.mjs';
@@ -52,17 +60,38 @@ if (cmd === 'mcp') {
   run();
 }
 
-function run() {  if (!cmd || !target) {
+function run() {
+  const NEED_TARGET = new Set(['dump', 'check', 'baseline', 'verify', 'compare']);
+  if (!cmd || (NEED_TARGET.has(cmd) && !target)) {
     die(
       '用法：\n' +
         '  dfm-guard dump|check <工程目录或.eprj3文件> [--json] [--format md] [--copper 2] [--solder-mask white]\n' +
         '  dfm-guard baseline <工程> [--out 快照.json]\n' +
         '  dfm-guard verify <工程> --claim 声明.json [--baseline 快照.json] [--explain 解释.md] [--with-dfm]\n' +
+        '  dfm-guard compare <改前工程> <改后工程> [--json] [--format md] [--out f] [--tolerance 1.0]\n' +
+        '  dfm-guard rule [--id DFM-W01] [--q 线宽] [--list] [--json] [--copper 2] [--solder-mask white]\n' +
         '  dfm-guard mcp'
     );
   }
 
   const flags = parseFlags(argv.slice(2));
+
+  // rule 不需要工程路径：它查的是规则表本身
+  if (cmd === 'rule') {
+    const rf = parseFlags(argv.slice(1));
+    const profile = makeProfile({
+      copperOz: rf.copper ? Number(rf.copper) : 1,
+      solderMask: rf['solder-mask'] || 'green',
+    });
+    const res = queryRules({
+      ruleId: rf.id,
+      q: rf.q || rf._[0],
+      profile,
+    });
+    if (rf.json) console.log(JSON.stringify(res, null, 2));
+    else console.log(renderRuleText(res));
+    process.exit(res.matched > 0 ? 0 : 3);
+  }
 
   if (cmd === 'baseline') {
     let snap;
@@ -132,6 +161,69 @@ function run() {  if (!cmd || !target) {
     }
     const code = { SIGNED: 0, SIGNED_WITH_GAPS: 0, NOT_SIGNED: 3, REFUSED: 1 }[report.decision] ?? 2;
     process.exit(code);
+  }
+
+  if (cmd === 'compare') {
+    const after_ = argv[2];
+    if (!after_) die('compare 需要两个工程：compare <改前> <改后>');
+    const f = parseFlags(argv.slice(3));
+    const proc = {
+      copperOz: f.copper ? Number(f.copper) : 1,
+      solderMask: f['solder-mask'] || 'green',
+    };
+    // B 侧可单独给工艺档：用于回答"把绿油改成白油，会多出哪些风险"。
+    // 不给则与 A 侧同档，这才是"改设计前后"的常规对比。
+    const procB = {
+      copperOz: f['copper-b'] ? Number(f['copper-b']) : proc.copperOz,
+      solderMask: f['solder-mask-b'] || proc.solderMask,
+    };
+    let a;
+    let b;
+    try {
+      a = buildReport({ project: target, ...proc });
+      b = buildReport({ project: after_, ...procB });
+    } catch (e) {
+      die(e.message);
+    }
+    const cmp = compareReports(a, b, { tolerance: f.tolerance ? Number(f.tolerance) : 1 });
+    const md = renderCompareMarkdown(cmp);
+    if (f.out) writeFileSync(f.out, `${md}\n`);
+
+    if (f.json) {
+      console.log(JSON.stringify(cmp, null, 2));
+    } else if (f.format === 'md' || f.md) {
+      console.log(md);
+    } else {
+      console.log(`\n  版本对比 · ${a.project.name} → ${b.project.name}（容差 ${cmp.tolerance}mm）`);
+      if (cmp.processChanged) {
+        console.log(
+          `  ⚠️ 工艺档不同：${a.process.copperOz}oz ${a.process.solderMask} → ${b.process.copperOz}oz ${b.process.solderMask}，新增项可能只是阈值收紧`
+        );
+      }
+      console.log(
+        `  结论 ${a.summary.verdict}(${a.summary.P0}) → ${b.summary.verdict}(${b.summary.P0})　判定 ${cmp.verdict}`
+      );
+      console.log(
+        `  新增 ${cmp.counts.added}（P0 ${cmp.summary.addedP0}）· 消失 ${cmp.counts.removed}（P0 ${cmp.summary.removedP0}）· 变化 ${cmp.counts.changed} · 未变 ${cmp.counts.unchanged}`
+      );
+      if (f.out) console.log(`  明细已写入 ${f.out}`);
+      if (cmp.added.length) {
+        console.log('');
+        for (const x of cmp.added.slice(0, 8)) {
+          console.log(`  [+${x.severity}] ${x.ruleId} (${x.x}, ${x.y}) ${x.message}`);
+        }
+      }
+      if (cmp.removed.length) {
+        console.log('');
+        for (const x of cmp.removed.slice(0, 8)) {
+          console.log(`  [-${x.severity}] ${x.ruleId} (${x.x}, ${x.y}) ${x.message}`);
+        }
+      }
+      console.log(
+        `\n  ${cmp.regressed ? '⛔ 回归：引入新的 P0，应阻断合入' : '✅ 未引入新的 P0（消失项仍需人工确认是否真修好）'}\n`
+      );
+    }
+    process.exit(cmp.regressed ? 1 : 0);
   }
 
   if (cmd === 'dump') {

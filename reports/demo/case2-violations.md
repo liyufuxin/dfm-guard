@@ -28,3 +28,17 @@
 - http://jlc.com/portal/q6i48279.html
 - https://www.jlc.com/portal/vtechnology.html
 
+## 给板厂的备注（可复制）
+
+```text
+工程：case2-violations / PCB1
+工艺：1oz · green 阻焊
+自查结论：4 处已知超能力项，打样前请确认下列位置是否接受或需加价：
+- DFM-S01 @ (13.205, 20)mm TOP_SILK：0mm（下限 0.15mm）
+- DFM-V02 @ (44, 30)mm VIA：0.02mm（下限 0.05mm）
+- DFM-W01 @ (44, 26)mm TOP：0.076mm（下限 0.09mm）
+- DFM-W02 @ (6, 10.155)mm TOP：0.06mm（下限 0.09mm）
+
+以上由 dfm-guard 离线自查得出，非厂家报价依据，最终以工程审核为准。
+```
+
