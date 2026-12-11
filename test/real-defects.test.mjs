@@ -47,7 +47,7 @@ test('修复版：按报告建议改完后 PASS', () => {
   assert.equal(r.summary.verdict, 'PASS');
 });
 
-test('证据：缺陷版与母本只有 5 行不同（9359 行里）', () => {
+test('证据：缺陷版与母本只有 5 行不同（9360 行里）', () => {
   const a = readFileSync(SRC + PCB, 'utf8').split('\n');
   const b = readFileSync(DEFECTS + PCB, 'utf8').split('\n');
   assert.equal(a.length, b.length, '行数必须一致（只改字段，不增删图元）');

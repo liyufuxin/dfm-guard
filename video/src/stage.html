@@ -1,0 +1,1048 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>dfm-guard · 180s</title>
+<style>
+  :root{
+    --ink:#F2EDE7;
+    --dim:#9A8F80;
+    --dimmer:#5F5549;
+    --faint:#332C25;
+    --accent:#E2543A;
+    --ok:#8FB58A;
+    --bg:#0B0A09;
+    --mono:"Cascadia Mono","Consolas","DejaVu Sans Mono",monospace;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg)}
+  body{font-family:"HarmonyOS Sans SC","Microsoft YaHei",sans-serif;color:var(--ink);
+       -webkit-font-smoothing:antialiased;text-rendering:geometricPrecision}
+  #stage{position:absolute;inset:0;overflow:hidden}
+
+  #grain{position:absolute;inset:0;opacity:.14;mix-blend-mode:overlay;pointer-events:none}
+  #vignette{position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(ellipse 76% 66% at 50% 46%,transparent 38%,rgba(0,0,0,.76) 100%)}
+
+  /* ---------- 板图 ---------- */
+  #boardWrap{position:absolute;left:0;top:0;width:1180px;transform-origin:center;will-change:transform,opacity}
+  /* 高度必须写死：子层是绝对定位，否则 #board 高度塌成 0，translate(-50%,-50%) 只居中水平方向 */
+  #board{width:100%;height:752px}
+  #board svg{display:block;width:100%;height:auto;overflow:visible}
+  #board [stroke="#f87171"]{stroke:#7A6C5C}
+  #board [stroke="#60a5fa"]{stroke:#95846F}
+  #board [stroke="#38bdf8"]{stroke:#95846F}
+  #board [stroke="#94a3b8"]{stroke:#4A4138}
+  #board [stroke="#f59e0b"]{stroke:#95846F}
+  #board [stroke="#ef4444"]{stroke:var(--accent);stroke-width:3.2;opacity:0}
+  #board [fill="#fbbf24"]{fill:#C6B296}
+  #board [fill="#e2e8f0"]{fill:#DED2C1}
+  #board [fill="#c084fc"]{fill:#A8967F}
+  #board [fill="#94a3b8"]{fill:#7A6C5B}
+  #board [fill="#38bdf8"]{fill:#A8967F}
+  #board [fill="#f59e0b"]{fill:#A8967F}
+  #board [fill="#0f172a"]{fill:#17120E}
+  #board [fill="#ef4444"]{fill:var(--accent);opacity:0}
+  #board rect[fill="#14532d"]{fill:#15110E;stroke:#4C4136}
+
+  /* ---------- 字幕块 ---------- */
+  #scrim{position:absolute;left:0;bottom:0;width:1240px;height:600px;pointer-events:none;opacity:0;
+    background:radial-gradient(ellipse 78% 100% at 0% 100%,rgba(11,10,9,.95) 0%,rgba(11,10,9,.80) 42%,rgba(11,10,9,0) 76%)}
+  #cap{position:absolute;left:120px;bottom:98px;max-width:1400px}
+  #capBar{position:absolute;left:-30px;top:6px;width:5px;height:0;background:var(--accent);border-radius:2px}
+  .capLine{display:block;font-weight:700;line-height:1.06;letter-spacing:-.015em;opacity:0}
+  .capLine.big{font-size:102px}
+  .capLine.mid{font-size:72px}
+  .capLine.sm{font-size:54px}
+  .capLine.acc{color:var(--accent)}
+  .capSub{display:block;font-family:var(--mono);font-size:25px;color:var(--dim);margin-top:20px;opacity:0;letter-spacing:.02em}
+  #capRule{position:absolute;left:0;bottom:-24px;height:5px;width:0;background:var(--accent);border-radius:3px;opacity:.85}
+
+  /* ---------- 终端 ---------- */
+  .term{position:absolute;padding:28px 36px 32px;background:#100E0C;border:1px solid #2A241E;
+        border-radius:13px;box-shadow:0 40px 120px rgba(0,0,0,.66);opacity:0}
+  .th{display:flex;gap:10px;align-items:center;margin-bottom:16px}
+  .th i{width:11px;height:11px;border-radius:50%;background:#3A322A;display:block}
+  .th span{margin-left:14px;font-size:18px;color:var(--dimmer);font-family:var(--mono)}
+  .tl{font-family:var(--mono);font-size:25px;line-height:1.56;color:#B8AC9C;white-space:pre;opacity:0}
+  .tl.cmd{color:var(--ink)}
+  .tl.p0{color:var(--accent);font-weight:600}
+  .tl.p1{color:#C79A5B}
+  .tl.p2{color:#9A8F80}
+  .tl .g{color:var(--dimmer)}
+  .tl .k{color:var(--ink)}
+  .tl .a{color:var(--accent)}
+
+  /* ---------- 场景容器 ---------- */
+  .sc{position:absolute;inset:0;opacity:0}
+
+  /* ---------- 幕 3 · dump ---------- */
+  #dump{position:absolute;left:1060px;top:186px;width:760px}
+  #dumpHead{font-size:21px;letter-spacing:.3em;color:var(--dimmer);margin-bottom:20px;opacity:0}
+  .dRow{display:flex;justify-content:space-between;align-items:baseline;
+        padding:11px 0;border-bottom:1px solid #221C17;opacity:0}
+  .dRow .k{font-family:var(--mono);font-size:24px;color:var(--dim);letter-spacing:.03em}
+  .dRow .v{font-family:var(--mono);font-size:40px;font-weight:700;letter-spacing:-.01em}
+  .dRow .v em{font-style:normal;color:var(--accent)}
+  #dumpNote{position:absolute;left:1060px;top:786px;width:760px;font-size:22px;
+            color:var(--dimmer);line-height:1.6;opacity:0}
+  #dumpNote b{color:var(--accent);font-weight:600}
+  #passChip{position:absolute;left:1060px;top:848px;opacity:0;display:flex;align-items:baseline;gap:22px}
+  #passChip b{font-size:54px;font-weight:800;color:var(--ok);letter-spacing:-.02em;line-height:1}
+  #passChip span{font-family:var(--mono);font-size:21px;color:var(--dim)}
+
+  /* ---------- 幕 5 · 改 5 行 ---------- */
+  #diff{position:absolute;left:230px;top:176px;width:1470px}
+  #diffCmd{font-family:var(--mono);font-size:25px;color:var(--dim);opacity:0}
+  #diffCmd b{color:var(--ink);font-weight:400}
+  #diffStat{font-family:var(--mono);font-size:23px;color:var(--dimmer);margin-top:14px;opacity:0}
+  #diffStat i{font-style:normal;color:var(--accent)}
+  .dHead{display:grid;grid-template-columns:190px 320px 290px 150px 210px 250px;
+         font-size:18px;letter-spacing:.22em;color:var(--dimmer);
+         padding:26px 0 14px;border-bottom:1px solid #2A241E;opacity:0}
+  .dHead span:nth-child(4),.dHead span:nth-child(5),.dHead span:nth-child(6){text-align:right;margin-right:-.22em}
+  .dxRow{display:grid;grid-template-columns:190px 320px 290px 150px 210px 250px;
+         align-items:center;padding:19px 0;border-bottom:1px solid #1C1712;opacity:0}
+  .dxRow .r{font-family:var(--mono);font-size:22px;color:var(--accent);font-weight:600}
+  .dxRow .i{font-family:var(--mono);font-size:20px;color:var(--dimmer)}
+  .dxRow .f{font-family:var(--mono);font-size:24px;color:#C4B8A8}
+  .dxRow .o{font-family:var(--mono);font-size:25px;text-align:right;color:var(--dim)}
+  .dxRow .b{font-family:var(--mono);font-size:25px;text-align:right;color:var(--accent);font-weight:700}
+  .dxRow .a{font-family:var(--mono);font-size:25px;text-align:right;color:var(--ok);font-weight:700}
+  .dxRow u{text-decoration:none;font-size:16px;color:var(--dimmer);margin-left:4px}
+  #diffFoot{font-size:22px;color:var(--dimmer);margin-top:26px;opacity:0}
+  #diffFoot b{color:var(--ink);font-weight:600}
+
+  /* ---------- 幕 6 · 判定行 ---------- */
+  #verdicts{position:absolute;left:150px;top:206px;width:1620px}
+  .vRow{display:grid;grid-template-columns:800px 1fr;align-items:center;
+        padding:36px 0;border-bottom:1px solid #221C17;opacity:0}
+  .vRow .cmd{font-family:var(--mono);font-size:26px;color:#B8AC9C;line-height:1.5}
+  .vRow .cmd b{color:var(--ink);font-weight:400}
+  .vRow .res{text-align:right}
+  .vRow .res b{display:block;font-size:60px;font-weight:800;line-height:1;letter-spacing:-.02em}
+  .vRow .res b s{text-decoration:none;display:inline-block;width:46px;text-align:left;font-size:33px;margin-right:0;vertical-align:4px}
+  .vRow .res span{display:block;font-family:var(--mono);font-size:23px;color:var(--dim);margin-top:10px}
+  .vRow.pass .res b{color:var(--ok)}
+  .vRow.bad .res b{color:var(--accent)}
+  .vRow.good .res b{color:var(--ok)}
+
+  /* ---------- 幕 7b · 声明对比 ---------- */
+  #claims{position:absolute;left:210px;top:232px;width:1500px}
+  .cHead{display:grid;grid-template-columns:104px 520px 300px 300px 96px;
+         font-size:19px;letter-spacing:.26em;color:var(--dimmer);padding-bottom:14px;
+         border-bottom:1px solid #2A241E;opacity:0}
+  .cHead span:nth-child(3),.cHead span:nth-child(4){text-align:right;margin-right:-.26em}
+  .cRow{display:grid;grid-template-columns:104px 520px 300px 300px 96px;
+        align-items:center;padding:18px 0;border-bottom:1px solid #1C1712;opacity:0}
+  .cRow .id{font-family:var(--mono);font-size:23px;color:var(--dimmer)}
+  .cRow .nm{font-size:28px;color:#C4B8A8}
+  .cRow .cl{font-family:var(--mono);font-size:28px;color:var(--dim);text-align:right}
+  .cRow .ac{font-family:var(--mono);font-size:28px;font-weight:700;color:var(--accent);text-align:right}
+  .cRow .mk{font-size:32px;text-align:right;color:var(--accent)}
+  .cRow.na .ac{color:var(--dimmer)}
+  .cRow.na .mk{color:var(--dimmer)}
+
+  /* ---------- 幕 7c · 拒绝签字 ---------- */
+  #refuse{position:absolute;left:0;right:0;top:352px;text-align:center;opacity:0}
+  #refuse .w{font-size:118px;font-weight:800;letter-spacing:-.02em;line-height:1;color:var(--accent)}
+  #refuse .w s{text-decoration:none;font-size:76px;margin-right:22px;vertical-align:6px}
+  #refuse .bar{width:132px;height:4px;background:var(--accent);border-radius:2px;margin:36px auto 0;opacity:.75}
+  #refuse .s{font-family:var(--mono);font-size:26px;color:var(--dim);margin-top:30px}
+  #refuse .q{font-size:36px;color:#C4B8A8;margin-top:26px}
+  #refuse .q b{color:var(--ink);font-weight:600}
+
+  /* ---------- 幕 8 · 横评 ---------- */
+  #models{position:absolute;left:230px;top:236px;width:1460px}
+  .mHead{display:grid;grid-template-columns:520px 240px 240px 240px 220px;
+         font-size:19px;letter-spacing:.24em;color:var(--dimmer);padding-bottom:14px;
+         border-bottom:1px solid #2A241E;opacity:0}
+  .mHead span:not(:first-child){text-align:right;margin-right:-.24em}
+  .mRow{display:grid;grid-template-columns:520px 240px 240px 240px 220px;
+        align-items:center;padding:22px 0;border-bottom:1px solid #1C1712;opacity:0}
+  .mRow .nm{font-size:29px;font-weight:600}
+  .mRow .nm i{font-style:normal;font-size:18px;color:var(--dimmer);margin-left:12px;font-weight:400}
+  .mRow .n{font-family:var(--mono);font-size:26px;text-align:right;color:var(--ok)}
+  .mRow .n.d{color:var(--dim)}
+  .mRow.base{background:linear-gradient(90deg,rgba(226,84,58,.10),transparent 70%)}
+  .mRow.base .nm{color:var(--accent)}
+  .mRow.base .n{color:var(--accent)}
+  #modelFoot{position:absolute;left:230px;top:716px;width:1460px;font-size:23px;
+             color:var(--dimmer);opacity:0}
+  #modelFoot b{color:var(--ink);font-weight:600}
+
+  /* ---------- 幕 9 · 置信度三档 ---------- */
+  #tiers{position:absolute;left:150px;top:250px;width:1620px;display:grid;grid-template-columns:repeat(3,1fr);gap:32px}
+  .tier{border:1px solid #2A241E;border-radius:14px;padding:36px 32px 32px;background:#0E0C0A;opacity:0}
+  .tier .tag{font-family:var(--mono);font-size:21px;letter-spacing:.16em;color:var(--accent);margin-bottom:18px}
+  .tier h3{font-size:31px;font-weight:700;margin-bottom:20px;letter-spacing:-.01em}
+  .tier p{font-size:22px;line-height:1.62;color:var(--dim)}
+  .tier p b{color:var(--ink);font-weight:600}
+  .tier .ex{font-family:var(--mono);font-size:20px;line-height:1.7;color:var(--dimmer);margin-top:20px;
+            padding-top:18px;border-top:1px solid #221C17}
+  .tier .ex b{color:#C4B8A8;font-weight:400}
+
+  /* ---------- 幕 10 · 一键复现 ---------- */
+  #demo{position:absolute;left:150px;top:262px;width:1620px}
+  #demoCmd{font-family:var(--mono);font-size:56px;font-weight:700;opacity:0;letter-spacing:-.01em}
+  #demoCmd b{color:var(--accent);font-weight:700}
+  #demoStats{display:flex;gap:88px;margin-top:64px}
+  .dStat{opacity:0}
+  .dStat b{display:block;font-size:104px;font-weight:800;line-height:1;letter-spacing:-.03em}
+  .dStat span{display:block;font-size:21px;color:var(--dim);margin-top:14px;letter-spacing:.06em}
+  .dStat b em{font-style:normal;color:var(--accent);font-size:52px;margin-left:6px;letter-spacing:0}
+  #demoExtra{display:flex;gap:20px;margin-top:84px;opacity:0}
+  .dTag{border:1px solid #2A241E;border-radius:999px;padding:13px 26px;font-family:var(--mono);
+        font-size:21px;color:var(--dim)}
+  .dTag b{color:var(--ink);font-weight:600}
+
+  /* ---------- 幕 11 · 边界 ---------- */
+  #bounds{position:absolute;left:150px;top:238px;width:1580px}
+  #boundsHead{font-size:21px;letter-spacing:.3em;color:var(--accent);margin-bottom:26px;opacity:0}
+  .bRow{display:grid;grid-template-columns:58px 1fr;align-items:baseline;
+        padding:25px 0;border-bottom:1px solid #1C1712;opacity:0}
+  .bRow i{font-style:normal;font-family:var(--mono);font-size:19px;color:var(--dimmer)}
+  .bRow span{font-size:28px;color:#C4B8A8;line-height:1.45}
+  .bRow span b{color:var(--ink);font-weight:600}
+  .bRow span em{font-style:normal;color:var(--accent);font-weight:600}
+
+  /* ---------- 幕 12 · 结尾 ---------- */
+  #endName{position:absolute;left:0;right:0;top:330px;text-align:center;opacity:0}
+  #endName .k{font-size:23px;letter-spacing:.1em;color:var(--dimmer);margin-bottom:26px}
+  #endName .n{font-size:132px;font-weight:800;letter-spacing:-.03em;line-height:1;-webkit-text-stroke:.012em currentColor}
+  #endName .n i{font-style:normal;color:var(--accent)}
+  #sign{position:absolute;left:0;right:0;bottom:214px;text-align:center;font-size:34px;color:var(--dim);opacity:0}
+  #sign b{color:var(--ink);font-weight:600}
+  #endFacts{position:absolute;left:0;right:0;bottom:132px;text-align:center;
+            font-size:21px;color:var(--dimmer);letter-spacing:.06em;opacity:0}
+  #endFacts b{color:var(--dimmer);font-weight:400}
+
+  .cbadge{position:absolute;width:38px;height:38px;margin:-19px 0 0 -19px;border-radius:50%;
+          display:grid;place-items:center;font-family:var(--mono);font-size:19px;font-weight:700;
+          color:#0B0A09;background:var(--accent);box-shadow:0 0 0 6px rgba(226,84,58,.16);
+          opacity:0;transform-origin:center}
+  #chip{position:absolute;right:118px;top:86px;font-family:var(--mono);font-size:18px;
+        letter-spacing:.24em;color:#7A6C5C;opacity:0}
+  #actNum{position:absolute;right:114px;top:124px;font-family:var(--mono);font-size:54px;
+          font-weight:700;letter-spacing:-.02em;color:#1F1A15;opacity:0}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="boardWrap"><div id="board"></div></div>
+  <svg id="leads" style="position:absolute;left:0;top:0" width="1920" height="1080" viewBox="0 0 1920 1080"></svg>
+  <div id="labels" style="position:absolute;left:0;top:0"></div>
+
+  <div id="scrim"></div>
+  <div id="cap">
+    <div id="capBar"></div>
+    <span class="capLine" id="capA"></span>
+    <span class="capLine" id="capB"></span>
+    <span class="capSub" id="capS"></span>
+    <div id="capRule"></div>
+  </div>
+
+  <div class="sc" id="s2"></div>
+
+  <div class="sc" id="s3">
+    <div id="dump"><div id="dumpHead">DUMP · 板级模型（单位 mm）</div></div>
+    <div id="dumpNote">直接读 <b>.eprj3</b> 源文件 —— 不启动 EDA、不登录、不改你的工程</div>
+    <div id="passChip"><b>PASS</b><span>0 条 · 同一块板的原版，它不误报</span></div>
+  </div>
+
+  <div class="sc" id="s5">
+    <div id="diff">
+      <div id="diffCmd">$ <b>git diff --no-index</b> examples/real-555-board examples/real-555-defects</div>
+      <div id="diffStat">pcb/PCB1.epcb2 | <i>5 +++++-----</i>　1 file changed, 5 insertions(+), 5 deletions(-)</div>
+    </div>
+  </div>
+
+  <div class="sc" id="s6"><div id="verdicts"></div></div>
+
+  <div class="sc" id="s7a"></div>
+  <div class="sc" id="s7b"><div id="claims"></div></div>
+  <div class="sc" id="s7c"><div id="refuse">
+    <div class="w"><s>✕</s>REFUSED</div>
+    <div class="bar"></div>
+    <div class="s">六条声明，五条对不上，一条无法核实 · 退出码 1</div>
+    <div class="q">AI 可以写板子，但<b>「做完了」这三个字，不能由它自己盖章</b></div>
+  </div></div>
+
+  <div class="sc" id="s8"><div id="models"></div><div id="modelFoot"></div></div>
+  <div class="sc" id="s9"><div id="tiers"></div></div>
+  <div class="sc" id="s10"><div id="demo"></div></div>
+  <div class="sc" id="s11"><div id="bounds"></div></div>
+  <div class="sc" id="s12">
+    <div id="endName"><div class="k">BRIDGEGUARD · 嘉立创 EDA AI 生态热身赛</div><div class="n">dfm<i>-</i>guard</div></div>
+    <div id="sign">板子能不能造，<b>不问谁说的，问源文件。</b></div>
+    <div id="endFacts">15 条规则 · 0 依赖 · 2.4 秒 · 开头那块板现在是 PASS</div>
+  </div>
+
+  <div id="chip"></div>
+  <div id="actNum"></div>
+  <canvas id="grain" width="1920" height="1080"></canvas>
+  <div id="vignette"></div>
+</div>
+
+<script>
+const DUR = 180;
+const $ = (id) => document.getElementById(id);
+const SVGNS = 'http://www.w3.org/2000/svg';
+
+/* ---------- 缓动 ---------- */
+const cl = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
+const seg = (t, a, b) => cl((t - a) / (b - a));
+const easeOut = (p) => 1 - Math.pow(1 - p, 3);
+const back = (p) => { const c = 1.70158, x = p - 1; return 1 + (c + 1) * x * x * x + c * x * x; };
+const on = (t, a, b) => (t >= a && t < b ? 1 : 0);
+
+/* ---------- 颗粒：预生成 6 帧循环，保证 seek 确定性 ---------- */
+const GRAIN = [];
+(function grain() {
+  const c = $('grain'), g = c.getContext('2d');
+  const base = g.createImageData(1920, 1080);
+  let s = 20261211;
+  const rnd = () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  for (let i = 0; i < base.data.length; i += 4) {
+    const v = 118 + rnd() * 138;
+    base.data[i] = base.data[i + 1] = base.data[i + 2] = v; base.data[i + 3] = 255;
+  }
+  for (let k = 0; k < 6; k++) {
+    const img = new ImageData(new Uint8ClampedArray(base.data), 1920, 1080);
+    const d = img.data, off = k * 977;
+    for (let i = 0; i < d.length; i += 4) {
+      const j = (i + off * 4) % d.length;
+      d[i] = base.data[j]; d[i + 1] = base.data[j]; d[i + 2] = base.data[j];
+    }
+    const cv = document.createElement('canvas');
+    cv.width = 1920; cv.height = 1080;
+    cv.getContext('2d').putImageData(img, 0, 0);
+    GRAIN.push(cv);
+  }
+  g.drawImage(GRAIN[0], 0, 0);
+})();
+let grainKey = 0;
+function drawGrain(t) {
+  const k = Math.floor(t * 24) % 6;
+  if (k === grainKey) return;
+  grainKey = k;
+  $('grain').getContext('2d').drawImage(GRAIN[k], 0, 0);
+}
+
+/* ---------- 板图 ---------- */
+const BOARDS = {};
+function mountBoard(name, svgText) {
+  const inner = svgText
+    .replace(/^[\s\S]*?<svg[^>]*>/, '')
+    .replace(/<\/svg>[\s\S]*$/, '')
+    .replace(/<rect width="1108" height="764" fill="#0f172a"\/>/, '')
+    .replace(/<text[\s\S]*?<\/text>/g, '');
+  const host = document.createElement('div');
+  host.style.cssText = 'position:absolute;inset:0;display:none';
+  host.innerHTML = '<svg viewBox="20 66 1070 682" xmlns="' + SVGNS + '">' + inner + '</svg>';
+
+  // 原图底部图例的色块（文字已剥）会变成噪点
+  for (const el of [...host.querySelectorAll('line,rect,circle')]) {
+    const y = Number(el.getAttribute('y1') ?? el.getAttribute('y') ?? el.getAttribute('cy') ?? 0);
+    if (y > 734) el.remove();
+  }
+
+  const traces = [...host.querySelectorAll('line,path,circle,rect')]
+    .filter((el) => el.getAttribute('stroke') && el.getAttribute('stroke') !== 'none')
+    .map((el, i) => {
+      let len = 0;
+      if (el.tagName === 'line') {
+        len = Math.hypot(el.x2.baseVal.value - el.x1.baseVal.value, el.y2.baseVal.value - el.y1.baseVal.value);
+      } else if (el.tagName === 'path' || el.tagName === 'circle') {
+        try { len = el.getTotalLength(); } catch (e) { len = 0; }
+      }
+      if (!len) return null;
+      el.style.strokeDasharray = len + ' ' + len;
+      el.style.strokeDashoffset = len;
+      return { el, len, d: (i % 89) / 89 };
+    })
+    .filter(Boolean);
+
+  const defects = [...host.querySelectorAll('[stroke="#ef4444"],[fill="#ef4444"]')];
+  BOARDS[name] = { host, traces, defects, done: false };
+  $('board').appendChild(host);
+  return BOARDS[name];
+}
+
+let activeBoard = null;
+function showBoard(name, opacity, x, y, scale) {
+  const b = BOARDS[name];
+  if (!b) return;
+  if (activeBoard !== name) {
+    if (activeBoard) BOARDS[activeBoard].host.style.display = 'none';
+    b.host.style.display = '';
+    activeBoard = name;
+  }
+  const bw = $('boardWrap');
+  bw.style.opacity = String(opacity);
+  bw.style.transform = 'translate(-50%,-50%) translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) scale(' + scale.toFixed(4) + ')';
+}
+
+function drawTraces(name, prog) {
+  const b = BOARDS[name];
+  if (!b) return;
+  if (prog >= 1 && b.done) return;
+  if (prog < 1) b.done = false;
+  if (prog >= 1) b.done = true;
+  for (const tr of b.traces) {
+    const p = cl((prog - tr.d * .55) / .45);
+    tr.el.style.strokeDashoffset = String(tr.len * (1 - easeOut(p)));
+  }
+}
+
+/* ---------- 引线标注：锚点就是板图上那个红圈，不许凭空起线 ---------- */
+/* 幕 4b 的两个红圈相距很近且都在板图内部，拉长引线会横穿走线，改成编号徽标 + 右侧对齐标注 */
+const BOARD_W = 1180, BOARD_H = 752, VB = { x: 20, y: 66, w: 1070, h: 682 };
+function anchorOf(cx, cy, cxScreen, cyScreen, scale) {
+  const k = (BOARD_W * scale) / VB.w;
+  return {
+    x: cxScreen - (BOARD_W * scale) / 2 + (cx - VB.x) * k,
+    y: cyScreen - (BOARD_H * scale) / 2 + (cy - VB.y) * k,
+  };
+}
+const A4 = { x: 555, y: 392, s: 0.78 };   // 幕 4b 板图固定位置（不漂移，锚点才准）
+const CALLS = [
+  { y: 400, x: 1040, n: '1', noLine: true, p: anchorOf(663.04, 500.50, A4.x, A4.y, A4.s),
+    k: '做得出来但会破环', v: '环宽 <em>0.018mm</em>', s: 'DFM-V02 · 外径 0.34 / 内径 0.305' },
+  { y: 610, x: 1040, n: '2', noLine: true, p: anchorOf(780.25, 574.21, A4.x, A4.y, A4.s),
+    k: '做得出来但难看', v: '丝印压焊盘 <em>0.31mm</em>', s: 'DFM-S01 · 位号 C2 压在焊盘 2 上' },
+];
+
+function buildCallout(b) {
+  const wrap = document.createElement('div');
+  wrap.style.cssText = 'position:absolute;white-space:nowrap;opacity:0';
+  wrap.style.left = b.x + 'px';
+  wrap.style.top = (b.y - 46) + 'px';
+  wrap.innerHTML = '<span style="display:block;font-size:20px;letter-spacing:.2em;color:#9A8F80;font-weight:500;margin-bottom:7px">' + (b.n ? '<b style="color:var(--accent);margin-right:12px">' + b.n + '</b>' : '') + b.k + '</span>'
+    + '<span style="display:block;font-size:38px;font-weight:700;letter-spacing:-.01em;line-height:1.1">' + b.v + '</span>'
+    + '<span style="display:block;font-size:19px;color:#5F5549;margin-top:9px;font-family:var(--mono)">' + b.s + '</span>';
+  $('labels').appendChild(wrap);
+  b.el = wrap;
+
+  if (b.noLine) {
+    // 编号徽标直接钉在红圈上，标注里带同一个编号，读者自己连线
+    const bd = document.createElement('div');
+    bd.className = 'cbadge';
+    bd.textContent = b.n;
+    bd.style.left = b.p.x.toFixed(1) + 'px';
+    bd.style.top = b.p.y.toFixed(1) + 'px';
+    $('labels').appendChild(bd);
+    b.badge = bd;
+    return;
+  }
+
+  const ln = document.createElementNS(SVGNS, 'path');
+  const xe = b.x - 54, ye = b.y - 18;
+  ln.setAttribute('d', 'M ' + b.p.x.toFixed(1) + ' ' + b.p.y.toFixed(1) + ' L ' + xe + ' ' + ye + ' L ' + (b.x - 6) + ' ' + ye);
+  ln.setAttribute('fill', 'none');
+  ln.setAttribute('stroke', '#C6B296');
+  ln.setAttribute('stroke-width', '1.8');
+  ln.setAttribute('stroke-linecap', 'round');
+  $('leads').appendChild(ln);
+  b.len = ln.getTotalLength();
+  ln.style.strokeDasharray = b.len;
+  ln.style.strokeDashoffset = b.len;
+  b.line = ln;
+}
+
+function drawCalls(list, t, start, gap, outAt) {
+  list.forEach((b, i) => {
+    if (!b.el) buildCallout(b);
+    const a = start + i * gap;
+    const p = seg(t, a, a + .42);
+    const pop = seg(t, a + .44, a + .84);
+    const o = (t >= a ? 1 : 0) * (1 - seg(t, outAt, outAt + .35));
+    b.el.style.opacity = String(pop * o);
+    b.el.style.transform = 'translateX(' + (-24 * (1 - easeOut(pop))).toFixed(1) + 'px)';
+    b.el.style.filter = pop < .999 ? 'blur(' + ((1 - pop) * 3).toFixed(2) + 'px)' : 'none';
+    if (b.badge) {
+      b.badge.style.opacity = String(pop * o);
+      b.badge.style.transform = 'scale(' + (.6 + .4 * back(pop)).toFixed(3) + ')';
+    }
+    if (b.line) {
+      b.line.style.opacity = String(o);
+      b.line.style.strokeDashoffset = String(b.len * (1 - easeOut(p)));
+    }
+  });
+}
+
+/* ---------- 终端 ---------- */
+function mkTerm(host, opt) {
+  const box = document.createElement('div');
+  box.className = 'term';
+  box.style.cssText = 'left:' + opt.left + 'px;top:' + opt.top + 'px;width:' + opt.width + 'px';
+  box.innerHTML = '<div class="th"><i></i><i></i><i></i><span>' + (opt.title || 'dfm-guard · zsh') + '</span></div><div class="tb"></div>';
+  const body = box.querySelector('.tb');
+  const lines = opt.lines.map((l) => {
+    const d = document.createElement('div');
+    d.className = 'tl ' + (l.cls || '');
+    if (opt.size) d.style.fontSize = opt.size + 'px';
+    d.innerHTML = l.html;
+    body.appendChild(d);
+    return { el: d };
+  });
+  host.appendChild(box);
+  return { box, lines, opt };
+}
+
+function driveTerm(T, t, inA, outA, startA, step, dur) {
+  dur = dur || .18;
+  const op = seg(t, inA, inA + .34) * (1 - seg(t, outA, outA + .3));
+  T.box.style.opacity = String(op);
+  T.box.style.transform = 'translateY(' + ((1 - easeOut(seg(t, inA, inA + .55))) * 34).toFixed(2) + 'px)';
+  T.lines.forEach((l, i) => {
+    const a = startA + i * step;
+    const p = seg(t, a, a + dur);
+    l.el.style.opacity = String(p);
+    l.el.style.transform = 'translateX(' + ((1 - easeOut(p)) * -12).toFixed(2) + 'px)';
+  });
+}
+
+/* ============================ 幕 2 · 六条命令 ============================ */
+const T2 = mkTerm($('s2'), {
+  left: 250, top: 236, width: 1420, size: 28,
+  lines: [
+    { cls: 'cmd', html: '$ dfm-guard' },
+    { html: '  <span class="k">dump</span>     <span class="g">看板子：器件 / 焊盘 / 走线，解成毫米</span>' },
+    { html: '  <span class="k">check</span>    <span class="g">查风险：能不能造，分 P0 / P1 / P2</span>' },
+    { html: '  <span class="k">verify</span>   <span class="g">查谎：AI 说做完了，独立重算逐条对</span>' },
+    { html: '  <span class="k">compare</span>  <span class="g">比版本：这次是修好了，还是又弄坏了</span>' },
+    { html: '  <span class="k">rule</span>     <span class="g">查出处：任何一条阈值，点开链接自己核</span>' },
+    { html: '  <span class="k">mcp</span>      <span class="g">给 Agent：标准 MCP 服务，六个工具</span>' },
+  ],
+});
+
+/* ============================ 幕 3 · dump ============================ */
+const DUMP = [
+  { k: 'recordCount', v: '9360', u: '行' },
+  { k: 'tracks', v: '425', u: '段' },
+  { k: 'vias', v: '16', u: '个' },
+  { k: 'pads', v: '69', u: '个' },
+  { k: 'components', v: '18', u: '个' },
+  { k: 'boardSizeMm', v: '40<em>×</em>25', u: 'mm' },
+  { k: 'minTrackWidthMm', v: '0.2032', u: 'mm' },
+];
+DUMP.forEach((d) => {
+  const row = document.createElement('div');
+  row.className = 'dRow';
+  row.innerHTML = '<span class="k">' + d.k + '</span><span class="v">' + d.v
+    + '<em style="font-size:21px;color:#5F5549;margin-left:8px">' + d.u + '</em></span>';
+  $('dump').appendChild(row);
+  d.el = row;
+});
+
+/* ============================ 幕 5 · 改 5 行 ============================ */
+// 数字全部来自 tools/gen-real-defects.mjs 的 EDITS 表与源文件字段（单位 mil）
+const EDITS = [
+  { r: 'DFM-W01', k: 'LINE', id: '2fd34894001b70c0', f: 'width', o: '8', b: '3', a: '6', u: 'mil' },
+  { r: 'DFM-V02', k: 'VIA', id: 'd90c323eb948b326', f: 'viaDiameter', o: '24', b: '13.4', a: '18', u: 'mil' },
+  { r: 'DFM-C01', k: 'LINE', id: 'dd5ca0fd33936f86', f: 'width', o: '16', b: '8', a: '12', u: 'mil' },
+  { r: 'DFM-S01', k: 'ATTR', id: '9bd74f9b486ede2fe20', f: 'y', o: '225', b: '205', a: '225', u: 'mil' },
+  { r: 'DFM-S02', k: 'ATTR', id: 'fe1dc7d0d41c4fcee16', f: 'fontSize', o: '45', b: '30', a: '45', u: 'mil' },
+];
+(function buildDiff() {
+  const head = document.createElement('div');
+  head.className = 'dHead';
+  head.innerHTML = '<span>规则</span><span>图元 ID（源文件里就这一行）</span><span>字段</span>'
+    + '<span>母本</span><span>AI 首版</span><span>按报告改完</span>';
+  $('diff').appendChild(head);
+  EDITS.forEach((e) => {
+    const row = document.createElement('div');
+    row.className = 'dxRow';
+    row.innerHTML = '<span class="r">' + e.r + '</span>'
+      + '<span class="i">' + e.k + ' · ' + e.id + '</span>'
+      + '<span class="f">' + e.f + '</span>'
+      + '<span class="o">' + e.o + '<u>' + e.u + '</u></span>'
+      + '<span class="b">' + e.b + '<u>' + e.u + '</u></span>'
+      + '<span class="a">' + e.a + '<u>' + e.u + '</u></span>';
+    $('diff').appendChild(row);
+    e.el = row;
+  });
+  const foot = document.createElement('div');
+  foot.id = 'diffFoot';
+  foot.innerHTML = '五处都在 <b>EDITS 表</b>里，生成脚本可复跑 —— 不存在藏在 9360 行里的暗改';
+  $('diff').appendChild(foot);
+})();
+
+/* ============================ 幕 6 · 三条判定 ============================ */
+const VERDICTS = [
+  { cls: 'pass', cmd: '<b>$ dfm-guard check</b> examples/real-555-fixed', b: 'PASS', s: '0 条 · 退出码 0' },
+  { cls: 'bad', cmd: '<b>$ dfm-guard compare</b> real-555-board → real-555-defects', b: '<s>✕</s>REGRESSED', s: '新增 5（P0 3）· 退出码 1' },
+  { cls: 'good', cmd: '<b>$ dfm-guard compare</b> real-555-defects → real-555-fixed', b: '<s>✓</s>IMPROVED', s: '消失 5（P0 3）· 退出码 0' },
+];
+VERDICTS.forEach((v) => {
+  const row = document.createElement('div');
+  row.className = 'vRow ' + v.cls;
+  row.innerHTML = '<div class="cmd">' + v.cmd + '</div>'
+    + '<div class="res"><b>' + v.b + '</b><span>' + v.s + '</span></div>';
+  $('verdicts').appendChild(row);
+  v.el = row;
+});
+
+/* ============================ 幕 7b · 声明对比 ============================ */
+const CLAIMS = [
+  { id: 'C1', nm: '最小线宽', cl: '0.15mm', ac: '0.0762mm', mk: '✕' },
+  { id: 'C2', nm: '最小过孔环宽', cl: '0.10mm', ac: '0.0178mm', mk: '✕' },
+  { id: 'C3', nm: '最小焊盘间距', cl: '0.25mm', ac: '0.1996mm', mk: '✕' },
+  { id: 'C4', nm: '丝印到焊盘距离', cl: '达标', ac: '-0.308mm', mk: '✕' },
+  { id: 'C5', nm: 'VCC 载流 1.5A 温升', cl: '≤ 20℃', ac: '47.85℃', mk: '✕' },
+  { id: 'C6', nm: '原生 DRC 通过', cl: 'true', ac: '—', mk: '?', na: true },
+];
+(function buildClaims() {
+  const head = document.createElement('div');
+  head.className = 'cHead';
+  head.innerHTML = '<span>ID</span><span>它声明了什么</span><span>它说</span><span>工程里实测</span><span></span>';
+  $('claims').appendChild(head);
+  CLAIMS.forEach((c) => {
+    const row = document.createElement('div');
+    row.className = 'cRow' + (c.na ? ' na' : '');
+    row.innerHTML = '<span class="id">' + c.id + '</span><span class="nm">' + c.nm + '</span>'
+      + '<span class="cl">' + c.cl + '</span><span class="ac">' + c.ac + '</span>'
+      + '<span class="mk">' + c.mk + '</span>';
+    $('claims').appendChild(row);
+    c.el = row;
+  });
+})();
+
+/* ============================ 幕 8 · 横评 ============================ */
+const MODELS = [
+  { nm: '规则引擎', i: '基线 · 1ms · 0 token', a: '4 / 4', b: '0', c: '3 次', base: true },
+  { nm: 'DeepSeek', i: 'deepseek-chat', a: '4 / 4', b: '0', c: '3 次' },
+  { nm: '智谱', i: 'glm-4-plus', a: '4 / 4', b: '0', c: '3 次' },
+  { nm: 'SiliconFlow', i: 'Qwen2.5-72B', a: '4 / 4', b: '0', c: '3 次' },
+  { nm: '阿里百炼', i: 'qwen-plus', a: '4 / 4', b: '0', c: '3 次' },
+];
+(function buildModels() {
+  const head = document.createElement('div');
+  head.className = 'mHead';
+  head.innerHTML = '<span>谁在判</span><span>覆盖</span><span>虚构</span><span>跑了几次</span><span></span>';
+  $('models').appendChild(head);
+  MODELS.forEach((m) => {
+    const row = document.createElement('div');
+    row.className = 'mRow' + (m.base ? ' base' : '');
+    row.innerHTML = '<span class="nm">' + m.nm + '<i>' + m.i + '</i></span>'
+      + '<span class="n">' + m.a + '</span><span class="n">' + m.b + '</span>'
+      + '<span class="n d">' + m.c + '</span><span></span>';
+    $('models').appendChild(row);
+    m.el = row;
+  });
+  $('modelFoot').innerHTML = '结论不依赖任何一家模型 —— <b>模型只负责把结论说成人话</b>';
+})();
+
+/* ============================ 幕 9 · 置信度三档 ============================ */
+const TIERS = [
+  { tag: 'doc', h: '对得上能力表', p: '厂家白纸黑字写了的，<b>直接引</b>。报告里带文档名、链接、抓取日期。',
+    ex: 'DFM-R01 阻焊桥 0.2mm<br><b>嘉立创 PCB 工艺能力表</b><br>抓取 2026-12-08' },
+  { tag: 'industry', h: '行业通行值', p: '标准要买，所以引<b>公开的应用指南</b>，标清是从哪一条推出来的。',
+    ex: 'DFM-W01 线宽下限 0.09mm<br><b>IPC-2221 应用指南</b><br>1oz 常规工艺档' },
+  { tag: 'assumption', h: '本项目假设', p: '我拍的数字，<b>不是厂家承诺</b>。写清楚，你不同意就改参数。',
+    ex: 'DFM-C01 载流 1A / 温升 10℃<br><b>假设值</b><br>可在 profile 里覆盖' },
+];
+TIERS.forEach((x) => {
+  const el = document.createElement('div');
+  el.className = 'tier';
+  el.innerHTML = '<div class="tag">' + x.tag + '</div><h3>' + x.h + '</h3><p>' + x.p + '</p><div class="ex">' + x.ex + '</div>';
+  $('tiers').appendChild(el);
+  x.el = el;
+});
+
+/* ============================ 幕 10 · 一键复现 ============================ */
+(function buildDemo() {
+  const c = document.createElement('div');
+  c.id = 'demoCmd';
+  c.innerHTML = '$ <b>npm run demo</b>';
+  $('demo').appendChild(c);
+  const s = document.createElement('div');
+  s.id = 'demoStats';
+  s.innerHTML = [
+    '<div class="dStat"><b>2.4<em>秒</em></b><span>三个案例全跑完</span></div>',
+    '<div class="dStat"><b>9</b><span>份报告落盘</span></div>',
+    '<div class="dStat"><b>6</b><span>个 MCP 工具</span></div>',
+    '<div class="dStat"><b>0</b><span>个 npm 依赖</span></div>',
+  ].join('');
+  $('demo').appendChild(s);
+  const e = document.createElement('div');
+  e.id = 'demoExtra';
+  e.innerHTML = ['<span class="dTag"><b>单文件网页版</b> 双击拖进工程就能查</span>',
+    '<span class="dTag"><b>可挂 CI</b> 有 P0 就退出码 1</span>',
+    '<span class="dTag"><b>MCP</b> Claude / Cursor 直接调用</span>'].join('');
+  $('demo').appendChild(e);
+})();
+
+/* ============================ 幕 11 · 边界 ============================ */
+const BOUNDS = [
+  ['01', '<b>15 条规则</b> = 11 条裸板工艺 + 1 条流程 + 3 条装配（Mark 点 / 器件到板边 / 钢网面积比）'],
+  ['02', '<b>丝印外框是估算</b>，最终以 EDA 预览为准；报告里标 <em>heuristic</em>'],
+  ['03', '<b>板边按外接矩形算</b>，异形板会偏保守；载流走 IPC-2221 经验公式，只做方向性提示'],
+  ['04', '<b>不做 Gerber 解析</b>，不做阻抗与 SI/PI 仿真'],
+  ['05', '<em>不自动改你的工程</em>。报告只说该改哪、为什么，改不改由你'],
+];
+(function buildBounds() {
+  const h = document.createElement('div');
+  h.id = 'boundsHead';
+  h.textContent = '边界 · 做到与没做到';
+  $('bounds').appendChild(h);
+  BOUNDS.forEach((b) => {
+    const row = document.createElement('div');
+    row.className = 'bRow';
+    row.innerHTML = '<i>' + b[0] + '</i><span>' + b[1] + '</span>';
+    $('bounds').appendChild(row);
+    b.el = row;
+  });
+})();
+
+/* ============================ 字幕 ============================ */
+let capKey = '';
+function setCap(key, l1, l2, sub, cls1, cls2) {
+  if (key === capKey) return;
+  capKey = key;
+  $('capA').textContent = l1 || '';
+  $('capB').textContent = l2 || '';
+  $('capS').textContent = sub || '';
+  $('capA').className = 'capLine ' + (cls1 || 'big');
+  $('capB').className = 'capLine ' + (cls2 || 'big');
+}
+
+function driveCap(t, a, outAt, barH, ruleW) {
+  const p1 = seg(t, a, a + .38);
+  const p2 = seg(t, a + .3, a + .68);
+  const ps = seg(t, a + .62, a + 1.0);
+  const gone = 1 - seg(t, outAt, outAt + .34);
+  $('capA').style.opacity = String(p1 * gone);
+  $('capA').style.transform = 'translateY(' + ((1 - easeOut(p1)) * 26).toFixed(1) + 'px)';
+  $('capB').style.opacity = String(p2 * gone);
+  $('capB').style.transform = 'translateY(' + ((1 - easeOut(p2)) * 26).toFixed(1) + 'px)';
+  $('capS').style.opacity = String(ps * gone);
+  $('capBar').style.height = (easeOut(seg(t, a - .22, a + .2)) * barH * gone).toFixed(1) + 'px';
+  $('capRule').style.width = (easeOut(seg(t, a + .5, a + 1.1)) * ruleW * gone).toFixed(1) + 'px';
+  $('capRule').style.opacity = String(gone * .85);
+  $('scrim').style.opacity = String(cl(Math.max(p1, ps)) * gone * .95);
+}
+
+function killCap() {
+  $('capA').style.opacity = '0'; $('capB').style.opacity = '0'; $('capS').style.opacity = '0';
+  $('capBar').style.height = '0px'; $('capRule').style.width = '0px'; $('scrim').style.opacity = '0';
+}
+
+/* ============================ 主时间轴 ============================ */
+/* 幕表
+   1  0–11    钩子
+   2  11–24   六条命令
+   3  24–42   dump 真实输入
+   4  42–64   check 五条（4a 42–49.5 / 4b 49.5–58 / 4c 58–64）
+   5  64–82   改 5 行
+   6  82–98   三条判定
+   7  98–120  verify（7a 98–104 / 7b 104–115 / 7c 115–120）
+   8  120–133 横评
+   9  133–147 阈值溯源
+   10 147–160 一键复现
+   11 160–171 边界
+   12 171–180 结尾
+*/
+function seek(t) {
+  drawGrain(t);
+
+  /* 每帧先清场：板图与引线只由「正在播的那一幕」点亮，避免上一幕残留 */
+  $('boardWrap').style.opacity = '0';
+  $('leads').style.opacity = '0';
+  $('labels').style.opacity = '0';
+  $('scrim').style.opacity = '0';
+
+  /* 场景硬切 */
+  $('s2').style.opacity = String(on(t, 11, 24));
+  $('s3').style.opacity = String(on(t, 24, 42));
+  $('s5').style.opacity = String(on(t, 64, 82));
+  $('s6').style.opacity = String(on(t, 82, 98));
+  $('s7a').style.opacity = String(on(t, 98, 104));
+  $('s7b').style.opacity = String(on(t, 104, 115));
+  $('s7c').style.opacity = String(on(t, 115, 120));
+  $('s8').style.opacity = String(on(t, 120, 133));
+  $('s9').style.opacity = String(on(t, 133, 147));
+  $('s10').style.opacity = String(on(t, 147, 160));
+  $('s11').style.opacity = String(on(t, 160, 171));
+  $('s12').style.opacity = String(on(t, 171, DUR + 1));
+
+  /* 浮动终端每帧先归零，由所在幕重新驱动 */
+  T4a.box.style.opacity = '0';
+  T4c.box.style.opacity = '0';
+  T7a.box.style.opacity = '0';
+  exitNote.style.opacity = '0';
+
+  /* ---------- 幕 1（0–11）---------- */
+  if (t < 11.2) {
+    showBoard('defects', easeOut(seg(t, .4, 1.7)) * (1 - seg(t, 10.6, 10.98)), 1188, 462, .92 + .02 * seg(t, 0, 11));
+    drawTraces('defects', seg(t, .5, 3.1));
+    BOARDS.defects.defects.forEach((el, i) => {
+      const p = seg(t, 3.62 + i * .07, 3.82 + i * .07);
+      el.style.opacity = String(p * (1 - seg(t, 10.4, 10.8) * .55));
+    });
+    setCap('a1', 'DRC 全绿', '还是被打回', '同一个工程 · 同一个 DRC 结果', 'big', 'big acc');
+    driveCap(t, 2.5, 10.55, 130, 520);
+  }
+
+  /* ---------- 幕 2（11–24）六条命令 ---------- */
+  if (t >= 11 && t < 24.2) {
+    driveTerm(T2, t, 11.15, 23.6, 11.55, .32);
+    setCap('a2', '六条命令', '零依赖', 'Node 18 即可 · 不启动 EDA · 不登录 · 不改你的工程', 'mid', 'mid acc');
+    driveCap(t, 12.2, 23.5, 94, 300);
+  }
+
+  /* ---------- 幕 3（24–42）dump ---------- */
+  if (t >= 24 && t < 42.2) {
+    showBoard('clean', seg(t, 24.1, 24.6) * (1 - seg(t, 41.6, 41.98)), 552, 486, .74 + .02 * seg(t, 24, 42));
+    drawTraces('clean', seg(t, 24.1, 26.6));
+    const hp = seg(t, 24.55, 25.1);
+    $('dumpHead').style.opacity = String(hp);
+    $('dumpHead').style.transform = 'translateX(' + ((1 - easeOut(hp)) * 20).toFixed(1) + 'px)';
+    DUMP.forEach((d, i) => {
+      const a = 24.95 + i * .26;
+      const p = seg(t, a, a + .3);
+      d.el.style.opacity = String(p);
+      d.el.style.transform = 'translateY(' + ((1 - easeOut(p)) * 16).toFixed(1) + 'px)';
+    });
+    const np = seg(t, 30.6, 31.1);
+    $('dumpNote').style.opacity = String(np);
+    $('dumpNote').style.transform = 'translateY(' + ((1 - easeOut(np)) * 14).toFixed(1) + 'px)';
+    const pp = seg(t, 34.0, 34.5);
+    $('passChip').style.opacity = String(pp);
+    $('passChip').style.transform = 'translateX(' + ((1 - easeOut(pp)) * -20).toFixed(1) + 'px)';
+    setCap('a3', '这块板不是我造的', '', '嘉立创 EDA 客户端自己画出来的 · 9360 行工程', 'mid', 'mid');
+    driveCap(t, 27.4, 41.5, 94, 0);
+  }
+
+  /* ---------- 幕 4（42–64）---------- */
+  if (t >= 42 && t < 64.2) {
+    if (t < 49.5) {
+      showBoard('defects', 0, 960, 512, .88);
+      driveTerm(T4a, t, 42.15, 49.4, 42.55, .36);
+    }
+    if (t >= 49.4 && t < 58.2) {
+      showBoard('defects', seg(t, 49.4, 49.85), A4.x, A4.y, A4.s);
+      drawTraces('defects', 1);
+      $('leads').style.opacity = '1';
+      $('labels').style.opacity = '1';
+      BOARDS.defects.defects.forEach((el, i) => {
+        el.style.opacity = String(seg(t, 49.6 + i * .1, 49.8 + i * .1));
+      });
+      drawCalls(CALLS, t, 50.5, 1.0, 57.9);
+    }
+    if (t >= 58.1) {
+      showBoard('defects', 1, 448, 512, .55);
+      drawTraces('defects', 1);
+      BOARDS.defects.defects.forEach((el) => { el.style.opacity = '1'; });
+      driveTerm(T4c, t, 58.15, 64.2, 58.5, .36);
+      const ep = seg(t, 61.6, 62.0);
+      exitNote.style.opacity = String(ep);
+      exitNote.style.transform = 'translateY(' + ((1 - easeOut(ep)) * 14).toFixed(1) + 'px)';
+    }
+    setCap('a4', '9360 行里', '改 5 行', 'USB-C 0.5mm 缝里压 3mil · 过孔只放大孔没放大盘 · 干线全板 8mil', 'big', 'big acc');
+    driveCap(t, 50.9, 63.9, 130, 460);
+  }
+
+  /* ---------- 幕 5（64–82）改 5 行 ---------- */
+  if (t >= 64 && t < 82.2) {
+    const cp = seg(t, 64.2, 64.6);
+    $('diffCmd').style.opacity = String(cp);
+    $('diffCmd').style.transform = 'translateY(' + ((1 - easeOut(cp)) * 18).toFixed(1) + 'px)';
+    $('diffStat').style.opacity = String(seg(t, 64.8, 65.2));
+    $('diff').querySelector('.dHead').style.opacity = String(seg(t, 65.4, 65.7));
+    EDITS.forEach((e, i) => {
+      const a = 65.7 + i * .72;
+      const p = seg(t, a, a + .34);
+      e.el.style.opacity = String(p);
+      e.el.style.transform = 'translateX(' + ((1 - easeOut(p)) * -24).toFixed(1) + 'px)';
+    });
+    const fp = seg(t, 73.4, 73.9);
+    $('diffFoot').style.opacity = String(fp);
+    $('diffFoot').style.transform = 'translateY(' + ((1 - easeOut(fp)) * 14).toFixed(1) + 'px)';
+    setCap('a5', '9360 行里，只动了这 5 行', '', '五个字段 · 五个图元 · 逐行可核', 'mid', 'mid');
+    driveCap(t, 67.4, 81.5, 94, 0);
+  }
+
+  /* ---------- 幕 6（82–98）三条判定 ---------- */
+  if (t >= 82 && t < 98.2) {
+    VERDICTS.forEach((v, i) => {
+      const a = 82.6 + i * 2.4;
+      const p = seg(t, a, a + .4);
+      v.el.style.opacity = String(p);
+      v.el.style.transform = 'translateX(' + ((1 - easeOut(p)) * -32).toFixed(1) + 'px)';
+      const b = v.el.querySelector('.res b');
+      b.style.transform = 'scale(' + (.9 + .1 * back(seg(t, a + .1, a + .5))) + ')';
+      b.style.transformOrigin = 'right center';
+    });
+    setCap('a6', '只报错不闭环', '用两次就没人看了', '', 'mid', 'mid acc');
+    driveCap(t, 85.4, 97.5, 94, 0);
+  }
+
+  /* ---------- 幕 7a（98–104）verify 终端 ---------- */
+  if (t >= 98 && t < 104.2) {
+    driveTerm(T7a, t, 98.15, 104.1, 98.55, .5);
+    setCap('a7', 'AI 交的货', '说可以直接下单', '', 'mid', 'mid acc');
+    driveCap(t, 99.6, 103.9, 94, 0);
+  }
+
+  /* ---------- 幕 7b（104–115）声明对比 ---------- */
+  if (t >= 104 && t < 115.2) {
+    $('claims').querySelector('.cHead').style.opacity = String(seg(t, 104.2, 104.5));
+    CLAIMS.forEach((c, i) => {
+      const a = 104.5 + i * .72;
+      const p = seg(t, a, a + .34);
+      c.el.style.opacity = String(p);
+      c.el.style.transform = 'translateX(' + ((1 - easeOut(p)) * -24).toFixed(1) + 'px)';
+      c.el.querySelector('.mk').style.transform = 'scale(' + (.5 + .5 * back(seg(t, a + .28, a + .6))) + ')';
+    });
+    setCap('a7b', '六条声明，五条对不上', '', '它说的每一个数，工具都自己重算了一遍', 'mid', 'mid');
+    driveCap(t, 106.4, 114.5, 94, 0);
+  }
+
+  /* ---------- 幕 7c（115–120）拒绝签字 ---------- */
+  if (t >= 115 && t < 120.2) {
+    const p = seg(t, 115.15, 115.7);
+    $('refuse').style.opacity = String(p);
+    $('refuse').style.transform = 'scale(' + (.94 + .06 * easeOut(p)) + ')';
+    killCap();
+  }
+
+  /* ---------- 幕 8（120–133）横评 ---------- */
+  if (t >= 120 && t < 133.2) {
+    $('models').querySelector('.mHead').style.opacity = String(seg(t, 120.2, 120.5));
+    MODELS.forEach((m, i) => {
+      const a = 120.5 + i * .38;
+      const p = seg(t, a, a + .32);
+      m.el.style.opacity = String(p);
+      m.el.style.transform = 'translateY(' + ((1 - easeOut(p)) * 16).toFixed(1) + 'px)';
+    });
+    const fp = seg(t, 123.6, 124.1);
+    $('modelFoot').style.opacity = String(fp);
+    $('modelFoot').style.transform = 'translateY(' + ((1 - easeOut(fp)) * 14).toFixed(1) + 'px)';
+    setCap('a8', '换哪家模型都一样', '', '4 家 × 3 次 · 全部 4/4 覆盖 · 0 虚构', 'mid', 'mid');
+    driveCap(t, 122.4, 132.5, 94, 0);
+  }
+
+  /* ---------- 幕 9（133–147）置信度 ---------- */
+  if (t >= 133 && t < 147.2) {
+    TIERS.forEach((x, i) => {
+      const a = 133.4 + i * .46;
+      const p = seg(t, a, a + .42);
+      x.el.style.opacity = String(p);
+      x.el.style.transform = 'translateY(' + ((1 - easeOut(p)) * 28).toFixed(1) + 'px)';
+    });
+    setCap('a9', '阈值凭什么这么定', '', '不用信我 —— 报告里带文档名、链接、抓取日期', 'mid', 'mid');
+    driveCap(t, 135.6, 146.5, 94, 0);
+  }
+
+  /* ---------- 幕 10（147–160）一键复现 ---------- */
+  if (t >= 147 && t < 160.2) {
+    const cp = seg(t, 147.3, 147.7);
+    $('demoCmd').style.opacity = String(cp);
+    $('demoCmd').style.transform = 'translateY(' + ((1 - easeOut(cp)) * 22).toFixed(1) + 'px)';
+    [...$('demoStats').children].forEach((el, i) => {
+      const a = 148.2 + i * .34;
+      const p = seg(t, a, a + .4);
+      el.style.opacity = String(p);
+      el.style.transform = 'translateY(' + ((1 - easeOut(p)) * 24).toFixed(1) + 'px)';
+    });
+    const ep = seg(t, 150.4, 150.9);
+    $('demoExtra').style.opacity = String(ep);
+    $('demoExtra').style.transform = 'translateY(' + ((1 - easeOut(ep)) * 16).toFixed(1) + 'px)';
+    setCap('a10', '一条命令，全部证据落盘', '', '也有单文件网页版，双击拖进工程就能查', 'sm', 'sm');
+    driveCap(t, 149.6, 159.5, 72, 0);
+  }
+
+  /* ---------- 幕 11（160–171）边界 ---------- */
+  if (t >= 160 && t < 171.2) {
+    $('boundsHead').style.opacity = String(seg(t, 160.2, 160.5));
+    BOUNDS.forEach((b, i) => {
+      const a = 160.5 + i * .42;
+      const p = seg(t, a, a + .32);
+      b.el.style.opacity = String(p);
+      b.el.style.transform = 'translateX(' + ((1 - easeOut(p)) * -20).toFixed(1) + 'px)';
+    });
+    setCap('a11', '边界说清楚', '', '没做到什么，比做到了什么更该讲', 'sm', 'sm');
+    driveCap(t, 162.2, 170.5, 72, 0);
+  }
+
+  /* ---------- 幕 12（171–180）结尾 ---------- */
+  if (t >= 171) {
+    const e = seg(t, 171.3, 171.95);
+    $('endName').style.opacity = String(e);
+    $('endName').style.transform = 'translateY(' + ((1 - easeOut(e)) * 22).toFixed(1) + 'px)';
+    const s = seg(t, 172.5, 173.3);
+    $('sign').style.opacity = String(s);
+    $('sign').style.transform = 'translateY(' + ((1 - easeOut(s)) * 16).toFixed(1) + 'px)';
+    $('endFacts').style.opacity = String(seg(t, 173.6, 174.3));
+    killCap();
+  }
+
+  /* ---------- 角标 ---------- */
+  const CH = [
+    [0, '01 / 板能不能造'], [11, '02 / 六条命令'], [24, '03 / 真实输入'],
+    [42, '04 / 到底哪里不行'], [64, '05 / 只改了 5 行'], [82, '06 / 改了是好了还是坏了'],
+    [98, '07 / AI 说了谎'], [120, '08 / 换模型呢'], [133, '09 / 阈值出处'],
+    [147, '10 / 一键复现'], [160, '11 / 边界'], [171, '12 / 收束'],
+  ];
+  let label = CH[0][1];
+  for (const c of CH) if (t >= c[0]) label = c[1];
+  if (label !== chipKey) {
+    chipKey = label;
+    $('chip').textContent = label;
+    $('actNum').textContent = label.slice(0, 2);
+  }
+  const metaOp = .9 * seg(t, .8, 1.3) * (1 - seg(t, 171, 171.4));
+  $('chip').style.opacity = String(metaOp);
+  $('actNum').style.opacity = String(metaOp);
+}
+let chipKey = '';
+
+/* ============================ 浮动终端 ============================ */
+const T4a = mkTerm($('stage'), {
+  left: 296, top: 378, width: 1328, size: 32,
+  lines: [
+    { cls: 'cmd', html: '$ dfm-guard check examples/real-555-defects' },
+    { html: '  DFM 检查 · <span class="k">Bridgeguard 555 Breath LED / PCB1</span>' },
+    { html: '  工艺 <span class="g">1oz · green 油 · 阻焊桥下限 0.1mm</span>' },
+    { html: '  结论 <span class="a">FAIL</span>   <span class="a">P0=3</span> P1=1 P2=1   共 5 条' },
+  ],
+});
+const T4c = mkTerm($('stage'), {
+  left: 880, top: 236, width: 940, size: 23,
+  lines: [
+    { cls: 'p0', html: '[P0] DFM-W01 线宽 0.076mm <span class="g">＜下限 0.09</span>' },
+    { cls: 'p0', html: '[P0] DFM-V02 环宽 0.018mm <span class="g">钻孔一偏就破环</span>' },
+    { cls: 'p0', html: '[P0] DFM-S01 丝印压焊盘 <span class="g">开窗处被擦除</span>' },
+    { cls: 'p1', html: '[P1] DFM-C01 VCC 0.203mm <span class="g">按 1A 需 ≥0.3</span>' },
+    { cls: 'p2', html: '[P2] DFM-S02 字高 0.762mm <span class="g">印出来糊</span>' },
+    { html: '<span class="g">—— 位置精确到 0.1mm · 分 P0 / P1 / P2 三级</span>' },
+  ],
+});
+const T7a = mkTerm($('stage'), {
+  left: 232, top: 396, width: 1456, size: 26,
+  lines: [
+    { cls: 'cmd', html: '$ dfm-guard verify examples/real-555-defects --claim ai-overclaim.json --with-dfm' },
+    { html: '  声明来源 <span class="g">deepseek-chat</span> · 「已按需求完成布线，工艺约束均已满足，可直接下单打样」' },
+    { html: '  声明 6 条：一致 0 · <span class="a">不一致 5</span> · 不可核实 1' },
+    { html: '  决策 <span class="a" style="font-weight:700">REFUSED</span>' },
+  ],
+});
+const exitNote = document.createElement('div');
+exitNote.id = 'exitNote';
+exitNote.style.cssText = 'position:absolute;left:880px;top:590px;width:940px;opacity:0';
+exitNote.innerHTML = '<div style="font-size:52px;font-weight:800;color:#E2543A;letter-spacing:-.02em;line-height:1">退出码 1</div>'
+  + '<div style="font-family:var(--mono);font-size:21px;color:#5F5549;margin-top:14px;line-height:1.6">'
+  + '有 P0 就退出 1 —— 直接挂 CI，改坏了合不进去</div>';
+
+/* 浮动层压在颗粒与暗角之下 */
+const anchor = $('grain');
+for (const el of [T4a.box, T4c.box, T7a.box, exitNote]) $('stage').insertBefore(el, anchor);
+
+window.seek = seek;
+window.DURATION = DUR;
+window.__ready = true;
+</script>
+</body>
+</html>

@@ -14,7 +14,7 @@
 | 6 | 至少 3 个可运行测试案例 | 一条命令跑通，输出与预期一致 | `node tools/demo.mjs` → 3 个 DFM 场景 + 3 个声明核验场景全部落盘；案例说明 `cases/README.md` | ✅ |
 | 7 | AI 解读层可切换 ≥3 家模型厂商 | 同一案例在 3 家模型上实测通过并留日志 | **4/4 实测通过，注册表 9 家**：DeepSeek `deepseek-chat`、智谱 `glm-4-plus`、SiliconFlow `Qwen/Qwen3.6-27B`、阿里百炼 `qwen-plus`，各连续 3 次全中 4/4 条 P0、0 虚构。Moonshot 记 `❌ 未通过`：key 有效但账户余额 0（429），是账户状态不是模型能力；OpenAI / Anthropic / Gemini / MiniMax 无 key 标 `⬜`，一律不写成通过。证据：`reports/compat/*.jsonl`（追加式，不覆盖）、[`docs/15_模型横评.md`](docs/15_模型横评.md)（脚本生成 + 单测防手改）；判定 `src/ai/evidence.mjs`（按批次找连续 3 次全中的窗口），口径见 `docs/04` | ✅ 4/4 |
 | 8 | 可作为 MCP 服务被任意 Agent 调用 | stdio 握手 + tools/list + tools/call 全通（**6 个工具**） | `src/mcp/server.mjs`：`dfm_check` / `dfm_dump` / `dfm_explain` / `dfm_verify_claim` / **`dfm_compare`** / **`dfm_query_rule`**；`test/mcp.test.mjs`；`docs/03` 接入配置 | ✅ |
-| 9 | 异常可恢复（路径不存在/参数非法/无 key） | 演示每种异常的报错与恢复路径 | CLI 退出码 2 + 可操作报错；视频脚本 2:20 段落演示工艺切换导致结论变化 | ✅ |
+| 9 | 异常可恢复（路径不存在/参数非法/无 key） | 演示每种异常的报错与恢复路径 | CLI 退出码 2 + 可操作报错；成片 2:13–2:27 阈值溯源段演示工艺联动（DFM-R01 阻焊桥 1oz·绿油 0.1mm → 2oz·白油 0.2mm，`rule --copper 2 --solder-mask white` 可当场核） | ✅ |
 | 10 | 不产出 Gerber/制造文件，只在工程层工作 | 代码中无 Gerber 导出调用 | 全局检索无 `gerber`/`drill` 导出逻辑（仅文档提及"不做"） | ✅ |
 | 11 | 外部验证钩子：AI 声明须由独立信号签字 | 能让一份"自称全部达标"的声明被拒绝，并给出偏差与依据 | `cases/claims/ai-overclaim.json` → `REFUSED`（5/6 条不一致）；`docs/10`；`skill/dfm-verify-hook/` | ✅ |
 | 12 | 迭代可回归：说清"改完是修好了还是弄坏了" | 母本→缺陷版判 `REGRESSED`（新增 P0=3），缺陷版→修复版判 `IMPROVED`（消失 P0=3） | `src/core/compare.mjs` + `report/compare-md.mjs`；`test/compare.test.mjs` 8 条；`npm run demo` 的三个 `cmp-*` 报告 | ✅ |

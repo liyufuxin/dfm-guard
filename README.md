@@ -242,7 +242,7 @@ node src/cli/index.mjs verify cases/case2-violations --claim cases/claims/ai-hon
 | case4 过度声明 | `cases/claims/ai-overclaim.json` | `verify cases/case2-violations --claim ...` | `REFUSED`：6 条声明 5 条与实测不符（线宽 0.15 vs 0.076、环宽 0.1 vs 0.02、VCC 温升 20℃ vs 34℃） |
 | case5 据实声明 | `cases/claims/ai-honest.json` | 同上（可加 `--allow-unverified`） | 无 `--allow` → `NOT_SIGNED`；加 `--allow` → `SIGNED_WITH_GAPS`，而 DFM 仍 `FAIL` |
 | case6 真实 EDA 工程 | `examples/real-555-board` | `node src/cli/index.mjs check examples/real-555-board` | `PASS` P0=0 P1=0 P2=0（六个工艺档全 PASS），板框 40×25mm，18 器件 / 69 焊盘 / 425 段走线 |
-| case7 真实板 5 处缺陷 | `examples/real-555-defects` | `node src/cli/index.mjs check examples/real-555-defects` | `FAIL` P0=3 P1=1 P2=1，退出码 1；**9359 行里只改 5 行**，`git diff` 逐行可核 |
+| case7 真实板 5 处缺陷 | `examples/real-555-defects` | `node src/cli/index.mjs check examples/real-555-defects` | `FAIL` P0=3 P1=1 P2=1，退出码 1；**9360 行里只改 5 行**，`git diff` 逐行可核 |
 | case8 按建议修复后 | `examples/real-555-fixed` | `node src/cli/index.mjs check examples/real-555-fixed` | `PASS` —— 闭环：报告说改哪，改完就过 |
 
 case6–8 是同一块板的三态：**客户端画出的真实工程 → 只改 5 个数字变成不合格 → 按报告建议改回合规**。
@@ -318,7 +318,7 @@ eda-dfm-guard/
 ├── skill/dfm-verify-hook/ 可挂载 Skill 包（Agent 用：何时挂、怎么跑、拒绝后怎么办）
 ├── cases/                 三个可运行案例 + expected 快照
 ├── examples/real-555-board/    EDA 4.1.126 写出的真实工程：18 器件 / 69 焊盘 / 425 段走线（非手写）
-├── examples/real-555-defects/  同板 5 处真实失误（9359 行改 5 行）
+├── examples/real-555-defects/  同板 5 处真实失误（9360 行改 5 行）
 ├── examples/real-555-fixed/    按报告建议改完 → PASS
 ├── reports/demo/          演示输出（SUMMARY.md + 三份报告）
 ├── reports/img/           板图（SVG，问题位置带红圈）
