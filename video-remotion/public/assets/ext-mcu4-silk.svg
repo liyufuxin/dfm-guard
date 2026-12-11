@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1456" height="968" viewBox="0 0 1456 968" font-family="'HarmonyOS Sans SC','Microsoft YaHei',ui-sans-serif,sans-serif">
+<rect x="56.83" y="56.83" width="1342.347" height="854.221" fill="#0E3B2A" stroke="#1B5C42" stroke-width="1.2" opacity="0.94"/>
+<line x1="56.83" y1="911.05" x2="56.83" y2="862.23" stroke="#CFC6B6" stroke-width="NaN" stroke-linecap="round" opacity="0.72"/>
+<text x="227.67" y="215.47" fill="#CFC6B6" font-size="27.46" opacity="0.86" transform="rotate(-90 227.67 215.47)" dominant-baseline="middle">CN1</text>
+<text x="374.11" y="215.47" fill="#CFC6B6" font-size="27.46" opacity="0.86" transform="rotate(-90 374.11 215.47)" dominant-baseline="middle">D1</text>
+<text x="520.55" y="215.47" fill="#CFC6B6" font-size="27.46" opacity="0.86" transform="rotate(-90 520.55 215.47)" dominant-baseline="middle">R1</text>
+<text x="654.78" y="215.47" fill="#CFC6B6" font-size="27.46" opacity="0.86" transform="rotate(-90 654.78 215.47)" dominant-baseline="middle">R2</text>
+<text x="776.81" y="215.47" fill="#CFC6B6" font-size="27.46" opacity="0.86" transform="rotate(-90 776.81 215.47)" dominant-baseline="middle">C1</text>
+<text x="618.17" y="413.77" fill="#CFC6B6" font-size="27.46" opacity="0.86" transform="rotate(-90 618.17 413.77)" dominant-baseline="middle">C4</text>
+<text x="764.61" y="459.53" fill="#CFC6B6" font-size="27.46" opacity="0.86" transform="rotate(-90 764.61 459.53)" dominant-baseline="middle">U1</text>
+<text x="1039.18" y="459.53" fill="#CFC6B6" font-size="27.46" opacity="0.86" transform="rotate(-90 1039.18 459.53)" dominant-baseline="middle">X1</text>
+<text x="984.27" y="569.36" fill="#CFC6B6" font-size="27.46" opacity="0.86" transform="rotate(-90 984.27 569.36)" dominant-baseline="middle">C2</text>
+<text x="1094.09" y="569.36" fill="#CFC6B6" font-size="27.46" opacity="0.86" transform="rotate(-90 1094.09 569.36)" dominant-baseline="middle">C3</text>
+<text x="1039.18" y="300.89" fill="#CFC6B6" font-size="27.46" opacity="0.86" transform="rotate(-90 1039.18 300.89)" dominant-baseline="middle">R3</text>
+<text x="1283.24" y="300.89" fill="#CFC6B6" font-size="27.46" opacity="0.86" transform="rotate(-90 1283.24 300.89)" dominant-baseline="middle">CN2</text>
+</svg>
