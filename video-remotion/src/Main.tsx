@@ -13,14 +13,29 @@ import { S03Zoom } from './scenes/S03Zoom';
 import { S04Verdicts } from './scenes/S04Verdicts';
 import { S05Code } from './scenes/S05Code';
 import { S06OtherBoard } from './scenes/S06OtherBoard';
+import { S07FiveLines } from './scenes/S07FiveLines';
+import { S08ClosedLoop } from './scenes/S08ClosedLoop';
+import { S09Refused } from './scenes/S09Refused';
+import { S10Sources } from './scenes/S10Sources';
+import { S11Matrix } from './scenes/S11Matrix';
+import { S12Reproduce } from './scenes/S12Reproduce';
 
-const SCENE_MAP: Record<string, React.FC> = {
+/** 所有 Scene 都接受一个可选的 scale（幕内时间缩放） */
+type SceneComp = React.FC<{ scale?: number }>;
+
+const SCENE_MAP: Record<string, SceneComp> = {
   S01: S01Open,
   S02: S02Layers,
   S03: S03Zoom,
   S04: S04Verdicts,
   S05: S05Code,
   S06: S06OtherBoard,
+  S07: S07FiveLines,
+  S08: S08ClosedLoop,
+  S09: S09Refused,
+  S10: S10Sources,
+  S11: S11Matrix,
+  S12: S12Reproduce,
 };
 
 export const Main: React.FC = () => (
@@ -30,7 +45,7 @@ export const Main: React.FC = () => (
       if (!Comp) return null;
       return (
         <Sequence key={sc.id} name={`${sc.id} ${sc.name}`} from={sc.fromFrame} durationInFrames={sc.durationFrames}>
-          <Comp />
+          <Comp scale={sc.scale ?? 1} />
         </Sequence>
       );
     })}

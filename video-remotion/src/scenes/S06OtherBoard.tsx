@@ -18,11 +18,13 @@ import { BoardShot } from '../components/BoardShot';
 import { Tag } from '../components/Tag';
 import { COPY } from '../config/copy';
 import { COLORS, FONTS, STAGE } from '../config/theme';
-import { ease, progress } from '../lib/anim';
+import { ease, progress, useTimeScale } from '../lib/anim';
 
-export const S06OtherBoard: React.FC = () => {
+export const S06OtherBoard: React.FC<{ scale?: number }> = ({ scale = 1 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  // 幕内时间缩放：同一组件复用到不同时长的幕时，所有时间点整体乘 scale
+  const T = useTimeScale(scale);
 
   // 0–1.0s 原版 → 1.0s 硬切到植入版（参考片里「同一位置换状态」就是这么切的）
   const CUT = 1.0;
@@ -33,7 +35,7 @@ export const S06OtherBoard: React.FC = () => {
   const boardCx = 620;
   const boardCy = 470;
 
-  const provIn = progress(frame, 0.1 * fps, 0.7 * fps);
+  const provIn = progress(frame, T(0.1), T(0.7));
   const editStart = (CUT + 0.35) * fps;
 
   return (
@@ -44,7 +46,7 @@ export const S06OtherBoard: React.FC = () => {
         <BoardShot asset={shown as 'ext-iot' | 'ext-iot-defects'} cx={boardCx} cy={boardCy} width={boardW} opacity={0.95} shadow />
       </div>
 
-      <Tag index="06 / 06" start={4} left={COPY.s06.kicker} />
+      <Tag index="06 / 12" start={4} left={COPY.s06.kicker} />
 
       {/* 右上：来源说明 —— 这一幕最关键的信息，必须最早出现 */}
       <div
@@ -70,8 +72,8 @@ export const S06OtherBoard: React.FC = () => {
       {/* 右中：两处植入，与红圈编号一一对应 */}
       <div style={{ position: 'absolute', right: STAGE.padX, top: 396, width: 620 }}>
         {COPY.s06.edits.map((e, i) => {
-          const s = editStart + i * 0.42 * fps;
-          const t = ease.out(progress(frame, s, s + 0.5 * fps));
+          const s = editStart + i * T(0.42);
+          const t = ease.out(progress(frame, s, s + T(0.5)));
           return (
             <div
               key={e.rule}
@@ -115,7 +117,7 @@ export const S06OtherBoard: React.FC = () => {
           top: 596,
           width: 620,
           textAlign: 'right',
-          opacity: progress(frame, editStart + 0.9 * fps, editStart + 1.5 * fps),
+          opacity: progress(frame, editStart + T(0.9), editStart + T(1.5)),
         }}
       >
         <div style={{ fontFamily: FONTS.mono, fontSize: 27, color: COLORS.dim, letterSpacing: '0.02em' }}>
@@ -132,7 +134,7 @@ export const S06OtherBoard: React.FC = () => {
       <div style={{ position: 'absolute', left: STAGE.padX, bottom: 96 }}>
         <div
           style={{
-            width: 84 * ease.out(progress(frame, 0.2 * fps, 0.7 * fps)),
+            width: 84 * ease.out(progress(frame, T(0.2), T(0.7))),
             height: 3,
             background: COLORS.accent,
             marginBottom: 20,
@@ -146,8 +148,8 @@ export const S06OtherBoard: React.FC = () => {
             lineHeight: 1.18,
             letterSpacing: '-0.02em',
             color: COLORS.ink,
-            opacity: ease.out(progress(frame, 0.3 * fps, 0.95 * fps)),
-            transform: `translateY(${(1 - ease.out(progress(frame, 0.3 * fps, 0.95 * fps))) * 16}px)`,
+            opacity: ease.out(progress(frame, T(0.3), T(0.95))),
+            transform: `translateY(${(1 - ease.out(progress(frame, T(0.3), T(0.95)))) * 16}px)`,
           }}
         >
           {COPY.s06.title.split('|').map((l, i) => (

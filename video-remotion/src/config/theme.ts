@@ -43,6 +43,8 @@ export const FONTS = {
   /** 正文 */
   body: "'HarmonyOS Sans SC', 'Noto Sans SC', 'Microsoft YaHei', sans-serif",
   /** 等宽：命令、数值、字段名 */
+  // 试过把 Consolas 提到第一位想消掉 0 的斜杠，headless Chrome 下不生效，回到原顺序。
+  // 斜杠零在工程语境里是常规字形，保留。
   mono: "'Cascadia Mono', 'Consolas', 'JetBrains Mono', 'Courier New', monospace",
 } as const;
 

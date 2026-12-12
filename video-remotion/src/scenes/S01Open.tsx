@@ -12,22 +12,24 @@ import { Kinetic } from '../components/Kinetic';
 import { Tag } from '../components/Tag';
 import { COPY } from '../config/copy';
 import { COLORS, FONTS, STAGE } from '../config/theme';
-import { ease, progress } from '../lib/anim';
+import { ease, progress, useTimeScale } from '../lib/anim';
 
-export const S01Open: React.FC = () => {
+export const S01Open: React.FC<{ scale?: number }> = ({ scale = 1 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  // 幕内时间缩放：同一组件复用到不同时长的幕时，所有时间点整体乘 scale
+  const T = useTimeScale(scale);
 
   // 板图：从 0.94 推到 1.06，同时极缓上移 —— 参考片的推近是「几乎察觉不到」的速度
-  const push = ease.inOut(progress(frame, 0, 4 * fps));
+  const push = ease.inOut(progress(frame, 0, T(4)));
   const boardW = 1080 * (0.94 + 0.12 * push);
   const boardY = 516 - 30 * push;
-  const boardOpacity = progress(frame, 0, 0.6 * fps);
+  const boardOpacity = progress(frame, 0, T(0.6));
 
   // 标题在 0.25s 后才开始落字，给板图一点「先出现」的呼吸
-  const titleStart = 0.25 * fps;
+  const titleStart = T(0.25);
 
-  const factsIn = progress(frame, 1.5 * fps, 2.35 * fps);
+  const factsIn = progress(frame, T(1.5), T(2.35));
 
   return (
     <AbsoluteFill>
@@ -36,12 +38,12 @@ export const S01Open: React.FC = () => {
       {/* 板图压在右下，把左下留给标题 */}
       <BoardShot asset="board-full" cx={1352} cy={boardY} width={boardW} opacity={boardOpacity * 0.96} shadow />
 
-      <Tag index="01 / 06" start={6} left="dfm-guard" />
+      <Tag index="01 / 12" start={6} left="dfm-guard" />
 
       <div style={{ position: 'absolute', left: STAGE.padX, top: 292 }}>
         <div
           style={{
-            width: 88 * ease.out(progress(frame, 0, 0.5 * fps)),
+            width: 88 * ease.out(progress(frame, 0, T(0.5))),
             height: 3,
             background: COLORS.accent,
             marginBottom: 34,
@@ -65,7 +67,7 @@ export const S01Open: React.FC = () => {
             fontFamily: FONTS.body,
             fontSize: 22,
             color: COLORS.dimmer,
-            opacity: progress(frame, 2.5 * fps, 3.2 * fps),
+            opacity: progress(frame, T(2.5), T(3.2)),
           }}
         >
           {COPY.s01.footnote}

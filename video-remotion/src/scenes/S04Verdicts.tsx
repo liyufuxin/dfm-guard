@@ -16,13 +16,15 @@ import { Counter } from '../components/Counter';
 import { Tag } from '../components/Tag';
 import { COPY } from '../config/copy';
 import { COLORS, FONTS, STAGE } from '../config/theme';
-import { ease, progress } from '../lib/anim';
+import { ease, progress, useTimeScale } from '../lib/anim';
 
 const levelColor = (lv: string) => (lv === 'P0' ? COLORS.accent : lv === 'P1' ? COLORS.warn : COLORS.info);
 
-export const S04Verdicts: React.FC = () => {
+export const S04Verdicts: React.FC<{ scale?: number }> = ({ scale = 1 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  // 幕内时间缩放：同一组件复用到不同时长的幕时，所有时间点整体乘 scale
+  const T = useTimeScale(scale);
 
   const rows = COPY.s04.rows;
   const countsStart = (0.42 + rows.length * 0.26 + 0.06) * fps;
@@ -31,7 +33,7 @@ export const S04Verdicts: React.FC = () => {
     <AbsoluteFill>
       <Backdrop />
 
-      <Tag index="04 / 06" start={4} left={COPY.s04.kicker} />
+      <Tag index="04 / 12" start={4} left={COPY.s04.kicker} />
 
       {/* 标题：左上，只出现一次，不参与逐行节奏 */}
       <div
@@ -45,8 +47,8 @@ export const S04Verdicts: React.FC = () => {
           lineHeight: 1.14,
           letterSpacing: '-0.02em',
           color: COLORS.ink,
-          opacity: ease.out(progress(frame, 0.05 * fps, 0.62 * fps)),
-          transform: `translateY(${(1 - ease.out(progress(frame, 0.05 * fps, 0.62 * fps))) * 14}px)`,
+          opacity: ease.out(progress(frame, T(0.05), T(0.62))),
+          transform: `translateY(${(1 - ease.out(progress(frame, T(0.05), T(0.62)))) * 14}px)`,
         }}
       >
         {COPY.s04.title.split('|').map((l, i) => (
@@ -58,7 +60,7 @@ export const S04Verdicts: React.FC = () => {
       <div style={{ position: 'absolute', left: STAGE.padX, top: 372, width: 1180 }}>
         {rows.map((r, i) => {
           const s = (0.42 + i * 0.26) * fps;
-          const t = ease.out(progress(frame, s, s + 0.55 * fps));
+          const t = ease.out(progress(frame, s, s + T(0.55)));
           const c = levelColor(r.level);
           return (
             <div
@@ -103,7 +105,7 @@ export const S04Verdicts: React.FC = () => {
       {/* 右侧计数 */}
       <div style={{ position: 'absolute', right: STAGE.padX, top: 392, width: 400, textAlign: 'right' }}>
         {COPY.s04.counts.map((c, i) => {
-          const s = countsStart + i * 0.18 * fps;
+          const s = countsStart + i * T(0.18);
           const col = levelColor(c.k);
           return (
             <div key={c.k} style={{ marginBottom: 34 }}>
@@ -115,7 +117,7 @@ export const S04Verdicts: React.FC = () => {
                     color: col,
                     fontWeight: 700,
                     letterSpacing: '0.1em',
-                    opacity: progress(frame, s, s + 0.3 * fps),
+                    opacity: progress(frame, s, s + T(0.3)),
                   }}
                 >
                   {c.k}
@@ -128,7 +130,7 @@ export const S04Verdicts: React.FC = () => {
                   fontSize: 19,
                   color: COLORS.dimmer,
                   marginTop: 2,
-                  opacity: progress(frame, s, s + 0.4 * fps),
+                  opacity: progress(frame, s, s + T(0.4)),
                 }}
               >
                 {c.note}
@@ -146,7 +148,7 @@ export const S04Verdicts: React.FC = () => {
           display: 'flex',
           alignItems: 'center',
           gap: 18,
-          opacity: progress(frame, countsStart + 0.8 * fps, countsStart + 1.4 * fps),
+          opacity: progress(frame, countsStart + T(0.8), countsStart + T(1.4)),
         }}
       >
         <span style={{ width: 8, height: 8, borderRadius: 4, background: COLORS.accent }} />

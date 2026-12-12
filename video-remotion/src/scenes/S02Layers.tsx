@@ -17,18 +17,20 @@ import { BoardShot } from '../components/BoardShot';
 import { Tag } from '../components/Tag';
 import { COPY } from '../config/copy';
 import { COLORS, FONTS, STAGE } from '../config/theme';
-import { ease, progress } from '../lib/anim';
+import { ease, progress, useTimeScale } from '../lib/anim';
 
-export const S02Layers: React.FC = () => {
+export const S02Layers: React.FC<{ scale?: number }> = ({ scale = 1 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  // 幕内时间缩放：同一组件复用到不同时长的幕时，所有时间点整体乘 scale
+  const T = useTimeScale(scale);
 
   // 0–0.9s：整板进场（此时三层完全重合，看不出是三张图）
-  const enter = ease.out(progress(frame, 0, 0.9 * fps));
+  const enter = ease.out(progress(frame, 0, T(0.9)));
   // 1.1–3.2s：三层沿 Y 拉开，同时轻微转一点角度让层次显形
-  const split = ease.inOut(progress(frame, 1.1 * fps, 3.2 * fps));
+  const split = ease.inOut(progress(frame, T(1.1), T(3.2)));
   // 3.4s 后：整体轻微上浮，给下面留字幕位
-  const drift = ease.inOut(progress(frame, 3.4 * fps, 6 * fps));
+  const drift = ease.inOut(progress(frame, T(3.4), T(6)));
 
   const baseW = 724;
   const cx = 700;
@@ -72,7 +74,7 @@ export const S02Layers: React.FC = () => {
       <div style={{ position: 'absolute', left: 1160, top: 250, width: 480 }}>
         {layers.map((l, i) => {
           const s = (2.0 + i * 0.42) * fps;
-          const t = ease.out(progress(frame, s, s + 0.6 * fps));
+          const t = ease.out(progress(frame, s, s + T(0.6)));
           const active = i === 2;
           const tone = l.tone === 'accent' ? COLORS.accent : l.tone === 'info' ? COLORS.info : COLORS.dim;
           return (
@@ -100,7 +102,7 @@ export const S02Layers: React.FC = () => {
         })}
       </div>
 
-      <Tag index="02 / 06" start={6} left={COPY.s02.kicker} />
+      <Tag index="02 / 12" start={6} left={COPY.s02.kicker} />
 
       {/* 幕标题放左下，和右上标签形成对角 */}
       <div style={{ position: 'absolute', left: STAGE.padX, bottom: 96 }}>
@@ -112,8 +114,8 @@ export const S02Layers: React.FC = () => {
             lineHeight: 1.16,
             letterSpacing: '-0.02em',
             color: COLORS.ink,
-            opacity: ease.out(progress(frame, 3.55 * fps, 4.3 * fps)),
-            transform: `translateY(${(1 - ease.out(progress(frame, 3.55 * fps, 4.3 * fps))) * 16}px)`,
+            opacity: ease.out(progress(frame, T(3.55), T(4.3))),
+            transform: `translateY(${(1 - ease.out(progress(frame, T(3.55), T(4.3)))) * 16}px)`,
           }}
         >
           {COPY.s02.title.split('|').map((line, i) => (
@@ -126,7 +128,7 @@ export const S02Layers: React.FC = () => {
             fontFamily: FONTS.body,
             fontSize: 22,
             color: COLORS.dimmer,
-            opacity: progress(frame, 4.4 * fps, 5.2 * fps),
+            opacity: progress(frame, T(4.4), T(5.2)),
           }}
         >
           {COPY.s02.footnote}

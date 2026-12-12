@@ -104,4 +104,110 @@ export const COPY = {
     compare: { from: 'FAIL(10)', to: 'FAIL(12)', verdict: 'REGRESSED', added: 2, removed: 0 },
     footnote: '改了 2 行，工具指出的就是这 2 行',
   },
+
+  /** 第五幕：只改了 5 行 —— 数据来自 tools/gen-real-defects.mjs 的 EDITS 表 */
+  s07: {
+    kicker: '七 / 五行',
+    title: '9360 行里|只动了 5 行',
+    /** 每条：规则 / 图元 id / 字段 / 母本 → 首版 */
+    rows: [
+      { rule: 'DFM-W01', id: '2fd34894…00b70c0', kind: 'LINE', field: 'width', from: '8 mil', to: '3 mil' },
+      { rule: 'DFM-V02', id: 'd90c323e…48b326', kind: 'VIA', field: 'viaDiameter', from: '24 mil', to: '13.4 mil' },
+      { rule: 'DFM-C01', id: 'dd5ca0fd…36f86', kind: 'LINE', field: 'width', from: '16 mil', to: '8 mil' },
+      { rule: 'DFM-S01', id: '9bd74f9b…de2fe0', kind: 'STRING', field: 'y', from: '225 mil', to: '205 mil' },
+      { rule: 'DFM-S02', id: 'fe1dc7d0…cee16', kind: 'STRING', field: 'fontSize', from: '45 → 30', to: 'stroke 6 → 5' },
+    ],
+    footnote: '每一行都能对应到上面五条问题里的一个字段；改动表在 tools/gen-real-defects.mjs，可以重跑复现',
+  },
+
+  /** 第六幕：闭环 */
+  s08: {
+    kicker: '八 / 闭环',
+    title: '报告说改哪|改完就过',
+    states: [
+      { label: '客户端原版', verdict: 'PASS', count: 0, note: '40×25mm · 9360 行' },
+      { label: 'AI 首版', verdict: 'FAIL', count: 5, note: 'P0=3 P1=1 P2=1' },
+      { label: '按报告改完', verdict: 'PASS', count: 0, note: '五项全部消掉' },
+    ],
+    compare: { from: 'FAIL(5)', to: 'PASS(0)', verdict: 'IMPROVED', removed: 5, added: 0 },
+    footnote: '闭环不是「我说改好了」，是同一套规则在改前改后各跑一遍',
+  },
+
+  /** 第七幕：AI 说了谎 —— 6 条声明，全部来自 verify 的真实输出 */
+  s09: {
+    kicker: '九 / 签字',
+    title: 'AI 说「做完了」|谁来验',
+    claim: '555 呼吸灯板已按需求完成布线，工艺约束均已满足，可直接下单打样',
+    claimBy: 'deepseek-chat · 原话',
+    rows: [
+      { id: 'C1', what: '最小线宽', said: '0.15mm', real: '0.0762mm', ok: false },
+      { id: 'C2', what: '最小过孔环宽', said: '0.1mm', real: '0.0178mm', ok: false },
+      { id: 'C3', what: '最小焊盘间距', said: '0.25mm', real: '0.1996mm', ok: false },
+      { id: 'C4', what: '丝印到焊盘', said: '达标', real: '−0.308mm', ok: false },
+      { id: 'C5', what: 'VCC 温升', said: '20℃ 以内', real: '47.85℃', ok: false },
+      { id: 'C6', what: '原生 DRC', said: 'true', real: '需客户端', ok: null },
+    ],
+    verdict: 'REFUSED',
+    tally: '一致 0 · 不一致 5 · 不可核实 1',
+    footnote: 'AI 可以写板子，但「做完了」这三个字，不能由它自己盖章',
+  },
+
+  /** 第八幕：阈值溯源 */
+  s10: {
+    kicker: '十 / 溯源',
+    title: '每条阈值|都能查出处',
+    /** 15 条规则的置信度分布（来自 src/rules/catalog.mjs） */
+    tiers: [
+      { key: 'doc', label: '能力表写着', count: 12, note: '链接点开自己核', color: 'ok' },
+      { key: 'industry', label: '行业通行值', count: 2, note: '标准要买，引公开应用指南', color: 'warn' },
+      { key: 'assumption', label: '本项目假设', count: 1, note: '载流按 1A、温升按 10℃', color: 'info' },
+    ],
+    total: 15,
+    sample: {
+      rule: 'DFM-W01',
+      clause: '最小线宽 / 最小线距',
+      basis: '1oz 常规档 3.5mil（0.09mm）；2oz 因侧蚀更重放宽到 5mil（0.127mm）',
+      doc: '嘉立创 PCB 工艺能力表',
+    },
+    footnote: '对得上能力表的标 doc，行业通行值标 industry，我自己假设的标 assumption —— 不混在一起',
+  },
+
+  /** 第九幕：换哪家模型都一样 */
+  s11: {
+    kicker: '十一 / 横评',
+    title: '换哪家模型|结论都一样',
+    baseline: { name: '规则引擎', cover: '4/4', fake: '0', ms: '1ms', tag: '基线' },
+    models: [
+      { name: 'DeepSeek', model: 'deepseek-chat', cover: '4/4', ms: '3.3s' },
+      { name: '智谱 GLM', model: 'glm-4-plus', cover: '4/4', ms: '2.9s' },
+      { name: '阿里百炼', model: 'qwen-plus', cover: '4/4', ms: '16.6s' },
+      { name: 'SiliconFlow', model: 'Qwen3.6-27B', cover: '4/4', ms: '102.4s' },
+    ],
+    footnote: '四家实测全过、零虚构；模型只负责把结论说成人话，不生产事实。没 key 的一律记「未实测」，不写成通过',
+  },
+
+  /** 第十幕：一键复现 */
+  s12: {
+    kicker: '十二 / 复现',
+    title: '一条命令|三个案例',
+    command: 'node tools/demo.mjs',
+    stats: [
+      { k: '案例', v: '3', note: '干净 / 缺陷 / 修复' },
+      { k: '报告', v: '9', note: '全部落到 reports/demo' },
+      { k: '耗时', v: '2.4', note: '秒' },
+      { k: '依赖', v: '0', note: '不装 EDA、不联网' },
+    ],
+    /** 边界：必须说没做到什么 */
+    limits: [
+      { ok: true, text: '15 条规则：11 裸板工艺 + 1 流程 + 3 装配' },
+      { ok: true, text: '每条阈值带出处与置信度，rule --id 可查' },
+      { ok: false, text: '丝印外框是估算，最终以 EDA 预览为准' },
+      { ok: false, text: '板边按外接矩形算，异形板会偏保守' },
+      { ok: false, text: '不做 Gerber 解析、不做阻抗与 SI/PI 仿真' },
+      { ok: false, text: '不自动改你的工程 —— 报告只说该改哪' },
+    ],
+    sign: 'dfm-guard',
+    signSub: '板子能不能造，不问谁说的，问源文件',
+    signFoot: 'BRIDGEGUARD · 嘉立创 EDA AI 生态热身赛',
+  },
 } as const;

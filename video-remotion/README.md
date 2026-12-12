@@ -4,7 +4,7 @@
 素材是真实工程导出的 SVG 板图（`tools/render-assets.mjs` 生成），图片只作静态素材使用。
 
 - 分辨率 1920×1080，60fps
-- 当前样片 **35 秒 6 幕**（`Pilot`），覆盖推拉/层分解/数值/代码转场/外部板闭环
+- 完整片 **3 分 00 秒 12 幕**（`Pilot` composition），从 35 秒样片扩齐
 - 每个镜头一个独立 Scene 组件，用 `<Sequence>` 拼时间线
 - 颜色 / 文案 / 时间线 / 素材路径 / 动效参数全部集中在 `src/config/`
 - 随机元素（颗粒、散点）用固定种子，重复渲染结果一致
@@ -31,8 +31,8 @@ npm run dev
 ### 渲染成 MP4
 
 ```bash
-# 样片 28 秒
-npx remotion render src/index.ts Pilot out/pilot.mp4 \
+# 整片 3 分钟
+npx remotion render src/index.ts Pilot out/full.mp4 \
   --browser-executable="C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" \
   --concurrency=4
 
@@ -45,6 +45,12 @@ npx remotion still src/index.ts Pilot out/still.png --frame=180 \
 > 不写也能跑，但首次会联网下一份浏览器。
 
 `npm run render` 是同一件事的简写。
+
+### 改某一幕的时长
+
+改 `src/config/timeline.ts` 里的 `from/to`（单位秒）以外，还要看这幕的 `scale`：
+同一个 Scene 组件从样片复用到整片时，幕变长了、内部节奏要跟着拉慢，否则后段画面是死的。
+`scale` 就是把该幕内部所有时间点乘同一个系数（`useTimeScale()`），不用改组件里的每个数字。
 
 ---
 
@@ -84,7 +90,13 @@ video-remotion/
       ├─ S03Zoom.tsx         局部推近：锚点锁定的连续放大 + 数值
       ├─ S04Verdicts.tsx     判定清单 + 计数滚动
       ├─ S05Code.tsx         终端逐字 → 硬切 → 引线标注
-      └─ S06OtherBoard.tsx   换一块别人的板，改 2 行照样指出来
+      ├─ S06OtherBoard.tsx   换一块别人的板，改 2 行照样指出来
+      ├─ S07FiveLines.tsx    9360 行里只动了 5 行：五行可核对的表
+      ├─ S08ClosedLoop.tsx   三态卡片 PASS → FAIL(5) → PASS
+      ├─ S09Refused.tsx      AI 说「做完了」，六条声明逐条打叉 → REFUSED
+      ├─ S10Sources.tsx      15 条规则按三档置信度分开摆
+      ├─ S11Matrix.tsx       基线 + 四家模型实测
+      └─ S12Reproduce.tsx    一条命令 + 边界清单 + 片名收束
 ```
 
 ---

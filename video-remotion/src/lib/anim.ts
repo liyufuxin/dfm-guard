@@ -79,3 +79,19 @@ export function valueAt(frame: number, from: number, to: number, startFrame: num
   const t = ease.out(progress(frame, startFrame, endFrame));
   return from + (to - from) * t;
 }
+
+/**
+ * 幕内时间缩放 —— 同一个 Scene 组件复用到不同时长的幕时用它。
+ *
+ * 为什么需要：样片里「推近」只有 6 秒，整片里给它 10 秒。
+ * 如果照原样放，后 4 秒画面是死的（所有动画都跑完了）。
+ * 把该幕内部所有时间点乘同一个系数，节奏整体变慢，而不用改每个数字。
+ *
+ * 用法：
+ *   const T = useTimeScale();            // 传倍率，如 10/6
+ *   ...progress(frame, T(0.5), T(1.2))   // 原来是 0.5*fps, 1.2*fps
+ */
+export function useTimeScale(scale = 1) {
+  const { fps } = useVideoConfig();
+  return (sec: number) => Math.round(sec * scale * fps);
+}

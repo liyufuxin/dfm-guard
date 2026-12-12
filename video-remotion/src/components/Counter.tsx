@@ -65,7 +65,19 @@ export const Counter: React.FC<Props> = ({
       }}
     >
       {prefix ? <span style={{ fontSize: size * 0.5, marginRight: 4 }}>{prefix}</span> : null}
-      <span style={{ minWidth: `${(text.length + 1) * 0.62}ch` }}>{text}</span>
+      <span style={{ minWidth: `${(text.length + 1) * 0.62}ch` }}>
+        {text.split('.').map((part, i, arr) =>
+          i < arr.length - 1 ? (
+            <span key={i}>
+              {part}
+              {/* 等宽字体里小数点也占满一格，会把 2.4 拉成「2 . 4」，所以单独缩到 0.5 字号 */}
+              <span style={{ fontSize: '0.52em', margin: '0 0.06em' }}>.</span>
+            </span>
+          ) : (
+            <span key={i}>{part}</span>
+          )
+        )}
+      </span>
       {unit ? (
         <span style={{ fontFamily: FONTS.body, fontSize: size * 0.34, color: unitColor, marginLeft: 10, fontWeight: 600 }}>
           {unit}

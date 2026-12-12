@@ -21,23 +21,25 @@ import { Tag } from '../components/Tag';
 import { ASSETS, DEFECTS } from '../config/assets';
 import { COPY } from '../config/copy';
 import { COLORS, FONTS, STAGE } from '../config/theme';
-import { ease, progress } from '../lib/anim';
+import { ease, progress, useTimeScale } from '../lib/anim';
 
 /** 推近的落点：板图特写的中心与宽度 */
 const ANCHOR = { x: 606, y: 512, w: 1096 };
 /** 板图区右界：裁切与遮罩必须用同一个数，否则推近时会出现一条硬边 */
 const MASK_W = 1240;
 
-export const S03Zoom: React.FC = () => {
+export const S03Zoom: React.FC<{ scale?: number }> = ({ scale = 1 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  // 幕内时间缩放：同一组件复用到不同时长的幕时，所有时间点整体乘 scale
+  const T = useTimeScale(scale);
 
   const d = DEFECTS[0]; // DFM-S01 丝印压焊盘
   const full = ASSETS['board-defects'];
   const zoom = ASSETS['zoom-silk'];
 
   // 推近：1.0s 起，3.4s 到最深
-  const t = ease.inOut(progress(frame, 1.0 * fps, 3.4 * fps));
+  const t = ease.inOut(progress(frame, T(1.0), T(3.4)));
 
   // 全板层：宽度 880 → 3900，中心跟着缺陷点走，离开画面时正好被特写替换
   const W0 = 880;
@@ -47,14 +49,14 @@ export const S03Zoom: React.FC = () => {
   const cxFull = ANCHOR.x - (d.u - 0.5) * wFull;
   const cyFull = ANCHOR.y - (d.v - 0.5) * hFull + (1 - t) * 24;
 
-  const opFull = 1 - progress(frame, 2.55 * fps, 3.45 * fps);
-  const opZoom = progress(frame, 2.45 * fps, 3.45 * fps);
+  const opFull = 1 - progress(frame, T(2.55), T(3.45));
+  const opZoom = progress(frame, T(2.45), T(3.45));
   // 特写层：从 1.35 收到 1.0，方向和推近一致
-  const zoomScale = 1.35 - 0.35 * ease.out(progress(frame, 2.45 * fps, 4.1 * fps));
+  const zoomScale = 1.35 - 0.35 * ease.out(progress(frame, T(2.45), T(4.1)));
   const zoomW = ANCHOR.w * zoomScale;
 
-  const valStart = 3.4 * fps;
-  const meterStart = 3.85 * fps;
+  const valStart = T(3.4);
+  const meterStart = T(3.85);
 
   return (
     <AbsoluteFill>
@@ -108,7 +110,7 @@ export const S03Zoom: React.FC = () => {
         }}
       />
     
-      <Tag index="03 / 06" start={4} left={COPY.s03.kicker} />
+      <Tag index="03 / 12" start={4} left={COPY.s03.kicker} />
 
       {/* 特写角标：贴着特写左上角 */}
       <div
@@ -120,7 +122,7 @@ export const S03Zoom: React.FC = () => {
           fontSize: 16,
           letterSpacing: '0.16em',
           color: COLORS.dimmer,
-          opacity: progress(frame, 3.9 * fps, 4.6 * fps),
+          opacity: progress(frame, T(3.9), T(4.6)),
         }}
       >
         {COPY.s03.corner}
@@ -135,7 +137,7 @@ export const S03Zoom: React.FC = () => {
             letterSpacing: '0.2em',
             color: COLORS.dimmer,
             marginBottom: 14,
-            opacity: progress(frame, valStart, valStart + 0.4 * fps),
+            opacity: progress(frame, valStart, valStart + T(0.4)),
           }}
         >
           {COPY.s03.title}
@@ -143,7 +145,7 @@ export const S03Zoom: React.FC = () => {
 
         <Counter to={Number(COPY.s03.value)} start={valStart} decimals={2} size={152} unit={COPY.s03.unit} color={COLORS.accent} />
 
-        <div style={{ marginTop: 24, opacity: progress(frame, valStart + 0.3 * fps, valStart + 0.9 * fps) }}>
+        <div style={{ marginTop: 24, opacity: progress(frame, valStart + T(0.3), valStart + T(0.9)) }}>
           {COPY.s03.basis.map((b, i) => (
             <div key={i} style={{ fontFamily: FONTS.body, fontSize: 24, color: COLORS.dim, lineHeight: 1.62 }}>
               {b}
@@ -151,7 +153,7 @@ export const S03Zoom: React.FC = () => {
           ))}
         </div>
 
-        <div style={{ marginTop: 34, opacity: progress(frame, meterStart, meterStart + 0.5 * fps) }}>
+        <div style={{ marginTop: 34, opacity: progress(frame, meterStart, meterStart + T(0.5)) }}>
           <Meter max={0.6} value={0.31} limit={0.15} start={meterStart} width={420} label="丝印到焊盘间距" failWhen="below" decimals={2} />
         </div>
       </div>
@@ -166,7 +168,7 @@ export const S03Zoom: React.FC = () => {
           fontSize: 23,
           lineHeight: 1.5,
           color: COLORS.dimmer,
-          opacity: progress(frame, 4.6 * fps, 5.4 * fps),
+          opacity: progress(frame, T(4.6), T(5.4)),
         }}
       >
         {COPY.s03.footnote}

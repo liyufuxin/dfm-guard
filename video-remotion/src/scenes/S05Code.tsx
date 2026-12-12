@@ -21,13 +21,15 @@ import { Terminal } from '../components/Terminal';
 import { ASSETS, DEFECTS } from '../config/assets';
 import { COPY } from '../config/copy';
 import { COLORS, FONTS, STAGE } from '../config/theme';
-import { ease, progress } from '../lib/anim';
+import { ease, progress, useTimeScale } from '../lib/anim';
 
 const CUT = 4.0; // 硬切时刻（秒）
 
-export const S05Code: React.FC = () => {
+export const S05Code: React.FC<{ scale?: number }> = ({ scale = 1 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  // 幕内时间缩放：同一组件复用到不同时长的幕时，所有时间点整体乘 scale
+  const T = useTimeScale(scale);
   const cutFrame = CUT * fps;
 
   const before = frame < cutFrame;
@@ -46,7 +48,7 @@ export const S05Code: React.FC = () => {
   // 硬切不给淡入 —— 但要保证切过来那一帧板图就已经在，否则会有 1–2 帧纯黑
   const shotIn = progress(frame, cutFrame - 1, cutFrame);
   // 切过来后极缓慢收一分，避免「死画面」
-  const settle = 1.03 - 0.03 * ease.out(progress(frame, cutFrame, cutFrame + 3.4 * fps));
+  const settle = 1.03 - 0.03 * ease.out(progress(frame, cutFrame, cutFrame + T(3.4)));
 
   const fullA = ASSETS['board-defects'];
   const screen = (dIndex: number) => {
@@ -63,10 +65,10 @@ export const S05Code: React.FC = () => {
 
       {before ? (
         <>
-          <Tag index="05 / 06" start={4} left={COPY.s05.kicker} />
+          <Tag index="05 / 12" start={4} left={COPY.s05.kicker} />
           <Terminal
             lines={termLines}
-            start={0.15 * fps}
+            start={T(0.15)}
             x={260}
             y={330}
             width={1400}
@@ -82,7 +84,7 @@ export const S05Code: React.FC = () => {
               fontFamily: FONTS.body,
               fontSize: 22,
               color: COLORS.dimmer,
-              opacity: progress(frame, 2.75 * fps, 3.05 * fps),
+              opacity: progress(frame, T(2.75), T(3.05)),
             }}
           >
             {COPY.s05.footnote}
@@ -111,7 +113,7 @@ export const S05Code: React.FC = () => {
             );
           })}
 
-          <Tag index="05 / 06" start={Math.round(cutFrame)} left="同一条命令，图上说话" />
+          <Tag index="05 / 12" start={Math.round(cutFrame)} left="同一条命令，图上说话" />
         </>
       )}
     </AbsoluteFill>
