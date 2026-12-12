@@ -42,20 +42,23 @@ export type Asset = {
 
 /**
  * 板框 40×25mm，渲染时 px=1400、留白 28px，即 35px/mm。
- * 全板图的板框在 (28,28)–(1428,903)，归一化后：
- *   x: 28/1456 = 0.0192   w: 1400/1456 = 0.9615
- *   y: 28/931  = 0.0301   h: 875/931  = 0.9399
+ * 全板图的实际画布是 1456×961（不是 931 —— 早先这里少写了 30px，
+ * 导致 BoardShot 按 931 算框、图片被 contain 缩到 1410 宽，板图整体小了 3%，
+ * 推近锚点也跟着偏了 1.6%。改回真实高度后板图正好铺满 1400 宽）。
+ * 板框在 (28,28)–(1428,903)，归一化：
+ *   x: 28/1456 = 0.01923   w: 1400/1456 = 0.96154
+ *   y: 28/961  = 0.02914   h: 875/961  = 0.91051
  */
-const FULL_FRAME = { x: 0.0192, y: 0.0301, w: 0.9615, h: 0.9399 };
+const FULL_FRAME = { x: 0.01923, y: 0.02914, w: 0.96154, h: 0.91051 };
 
 export const ASSETS: Record<AssetKey, Asset> = {
-  'board-full': { file: 'board-full.svg', w: 1456, h: 931, frame: FULL_FRAME },
-  'board-defects': { file: 'board-defects.svg', w: 1456, h: 931, frame: FULL_FRAME },
-  'board-golden': { file: 'board-golden.svg', w: 1456, h: 931, frame: FULL_FRAME },
-  'board-blue': { file: 'board-blue.svg', w: 1456, h: 931, frame: FULL_FRAME },
-  'board-cu-top': { file: 'board-cu-top.svg', w: 1456, h: 931, frame: FULL_FRAME },
-  'board-cu-bottom': { file: 'board-cu-bottom.svg', w: 1456, h: 931, frame: FULL_FRAME },
-  'board-silk': { file: 'board-silk.svg', w: 1456, h: 931, frame: FULL_FRAME },
+  'board-full': { file: 'board-full.svg', w: 1456, h: 961, frame: FULL_FRAME },
+  'board-defects': { file: 'board-defects.svg', w: 1456, h: 961, frame: FULL_FRAME },
+  'board-golden': { file: 'board-golden.svg', w: 1456, h: 961, frame: FULL_FRAME },
+  'board-blue': { file: 'board-blue.svg', w: 1456, h: 961, frame: FULL_FRAME },
+  'board-cu-top': { file: 'board-cu-top.svg', w: 1456, h: 961, frame: FULL_FRAME },
+  'board-cu-bottom': { file: 'board-cu-bottom.svg', w: 1456, h: 961, frame: FULL_FRAME },
+  'board-silk': { file: 'board-silk.svg', w: 1456, h: 961, frame: FULL_FRAME },
   // 局部特写：以缺陷为中心、视野 7mm，px=900、留白 28 → 128.57px/mm
   'zoom-silk': { file: 'zoom-silk.svg', w: 956, h: 668 },
   'zoom-via': { file: 'zoom-via.svg', w: 956, h: 668 },

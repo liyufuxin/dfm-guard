@@ -1,0 +1,273 @@
+{
+  "generatedAt": "2026-12-12",
+  "unit": "px",
+  "count": 24,
+  "generator": "tools/render-assets.mjs",
+  "note": "全部由真实 EDA 工程几何生成；无 AI 生成图",
+  "assets": [
+    {
+      "name": "board-blue",
+      "file": "board-blue.svg",
+      "w": 1456,
+      "h": 961,
+      "kb": 69,
+      "source": "real-555",
+      "license": "本项目",
+      "note": "全板 · 蓝色工艺档",
+      "scenes": "备选"
+    },
+    {
+      "name": "board-cu-bottom",
+      "file": "board-cu-bottom.svg",
+      "w": 1456,
+      "h": 961,
+      "kb": 23,
+      "source": "real-555",
+      "license": "本项目",
+      "note": "只留底层铜",
+      "scenes": "S02"
+    },
+    {
+      "name": "board-cu-top",
+      "file": "board-cu-top.svg",
+      "w": 1456,
+      "h": 961,
+      "kb": 56,
+      "source": "real-555",
+      "license": "本项目",
+      "note": "只留顶层铜",
+      "scenes": "S02"
+    },
+    {
+      "name": "board-defects",
+      "file": "board-defects.svg",
+      "w": 1456,
+      "h": 961,
+      "kb": 73,
+      "source": "real-555",
+      "license": "本项目",
+      "note": "全板 + 5 处缺陷双圈十字标注",
+      "scenes": "S03, S05, S08"
+    },
+    {
+      "name": "board-full",
+      "file": "board-full.svg",
+      "w": 1456,
+      "h": 961,
+      "kb": 69,
+      "source": "real-555",
+      "license": "本项目",
+      "note": "全板母本（顶层铜+底层铜+丝印+焊盘）",
+      "scenes": "S01, S08"
+    },
+    {
+      "name": "board-golden",
+      "file": "board-golden.svg",
+      "w": 1456,
+      "h": 961,
+      "kb": 69,
+      "source": "real-555",
+      "license": "本项目",
+      "note": "全板 · 金色工艺档",
+      "scenes": "备选"
+    },
+    {
+      "name": "board-silk",
+      "file": "board-silk.svg",
+      "w": 1456,
+      "h": 961,
+      "kb": 3,
+      "source": "real-555",
+      "license": "本项目",
+      "note": "只留丝印",
+      "scenes": "S02"
+    },
+    {
+      "name": "ext-io-cu",
+      "file": "ext-io-cu.svg",
+      "w": 1456,
+      "h": 878,
+      "kb": 3,
+      "source": "ext-io",
+      "license": "MIT · linxi27667/agent-eda-flow",
+      "note": "工业 IO · 顶层铜",
+      "scenes": "备选"
+    },
+    {
+      "name": "ext-io-silk",
+      "file": "ext-io-silk.svg",
+      "w": 1456,
+      "h": 878,
+      "kb": 1,
+      "source": "ext-io",
+      "license": "MIT · linxi27667/agent-eda-flow",
+      "note": "工业 IO · 丝印",
+      "scenes": "备选"
+    },
+    {
+      "name": "ext-io",
+      "file": "ext-io.svg",
+      "w": 1456,
+      "h": 878,
+      "kb": 4,
+      "source": "ext-io",
+      "license": "MIT · linxi27667/agent-eda-flow",
+      "note": "工业 IO 模块",
+      "scenes": "备选"
+    },
+    {
+      "name": "ext-iot-cu",
+      "file": "ext-iot-cu.svg",
+      "w": 1456,
+      "h": 951,
+      "kb": 5,
+      "source": "ext-iot",
+      "license": "MIT · linxi27667/agent-eda-flow",
+      "note": "IoT 板 · 顶层铜",
+      "scenes": "备选"
+    },
+    {
+      "name": "ext-iot-defects",
+      "file": "ext-iot-defects.svg",
+      "w": 1456,
+      "h": 951,
+      "kb": 8,
+      "source": "ext-iot",
+      "license": "MIT · linxi27667/agent-eda-flow",
+      "note": "4 层工业 IoT · 植入 2 处（W01/V02）",
+      "scenes": "S06"
+    },
+    {
+      "name": "ext-iot-fixed",
+      "file": "ext-iot-fixed.svg",
+      "w": 1456,
+      "h": 951,
+      "kb": 7,
+      "source": "ext-iot",
+      "license": "MIT · linxi27667/agent-eda-flow",
+      "note": "4 层工业 IoT · 按报告修完",
+      "scenes": "备选"
+    },
+    {
+      "name": "ext-iot-silk",
+      "file": "ext-iot-silk.svg",
+      "w": 1456,
+      "h": 951,
+      "kb": 2,
+      "source": "ext-iot",
+      "license": "MIT · linxi27667/agent-eda-flow",
+      "note": "IoT 板 · 丝印",
+      "scenes": "备选"
+    },
+    {
+      "name": "ext-iot",
+      "file": "ext-iot.svg",
+      "w": 1456,
+      "h": 951,
+      "kb": 7,
+      "source": "ext-iot",
+      "license": "MIT · linxi27667/agent-eda-flow",
+      "note": "4 层工业 IoT · 原作者版本（11 条遗留）",
+      "scenes": "S06"
+    },
+    {
+      "name": "ext-mcu4-cu",
+      "file": "ext-mcu4-cu.svg",
+      "w": 1456,
+      "h": 968,
+      "kb": 5,
+      "source": "ext-mcu4",
+      "license": "MIT · linxi27667/agent-eda-flow",
+      "note": "4 层 MCU · 顶层铜",
+      "scenes": "备选"
+    },
+    {
+      "name": "ext-mcu4-silk",
+      "file": "ext-mcu4-silk.svg",
+      "w": 1456,
+      "h": 968,
+      "kb": 2,
+      "source": "ext-mcu4",
+      "license": "MIT · linxi27667/agent-eda-flow",
+      "note": "4 层 MCU · 丝印",
+      "scenes": "备选"
+    },
+    {
+      "name": "ext-mcu4",
+      "file": "ext-mcu4.svg",
+      "w": 1456,
+      "h": 968,
+      "kb": 7,
+      "source": "ext-mcu4",
+      "license": "MIT · linxi27667/agent-eda-flow",
+      "note": "4 层 MCU 板",
+      "scenes": "备选"
+    },
+    {
+      "name": "ext-zoom-v02",
+      "file": "ext-zoom-v02.svg",
+      "w": 956,
+      "h": 668,
+      "kb": 8,
+      "source": "ext-iot",
+      "license": "MIT · linxi27667/agent-eda-flow",
+      "note": "特写 16mm · 别人板上的 DFM-V02",
+      "scenes": "备选"
+    },
+    {
+      "name": "ext-zoom-w01",
+      "file": "ext-zoom-w01.svg",
+      "w": 956,
+      "h": 668,
+      "kb": 8,
+      "source": "ext-iot",
+      "license": "MIT · linxi27667/agent-eda-flow",
+      "note": "特写 16mm · 别人板上的 DFM-W01",
+      "scenes": "备选"
+    },
+    {
+      "name": "zoom-heat",
+      "file": "zoom-heat.svg",
+      "w": 956,
+      "h": 668,
+      "kb": 72,
+      "source": "real-555",
+      "license": "本项目",
+      "note": "特写 7mm · VCC 温升 47.85℃",
+      "scenes": "备选"
+    },
+    {
+      "name": "zoom-silk",
+      "file": "zoom-silk.svg",
+      "w": 956,
+      "h": 668,
+      "kb": 72,
+      "source": "real-555",
+      "license": "本项目",
+      "note": "特写 7mm · 丝印压焊盘 −0.31mm",
+      "scenes": "S03"
+    },
+    {
+      "name": "zoom-via",
+      "file": "zoom-via.svg",
+      "w": 956,
+      "h": 668,
+      "kb": 72,
+      "source": "real-555",
+      "license": "本项目",
+      "note": "特写 7mm · 过孔环宽 0.0178mm",
+      "scenes": "备选"
+    },
+    {
+      "name": "zoom-width",
+      "file": "zoom-width.svg",
+      "w": 956,
+      "h": 668,
+      "kb": 71,
+      "source": "real-555",
+      "license": "本项目",
+      "note": "特写 7mm · 线宽 0.076mm",
+      "scenes": "备选"
+    }
+  ]
+}
