@@ -23,7 +23,12 @@ export type AssetKey =
   | 'zoom-silk'
   | 'zoom-via'
   | 'zoom-width'
-  | 'zoom-heat';
+  | 'zoom-heat'
+  | 'ext-iot'
+  | 'ext-iot-defects'
+  | 'ext-iot-fixed'
+  | 'ext-zoom-w01'
+  | 'ext-zoom-v02';
 
 export type Asset = {
   /** public/assets 下的文件名 */
@@ -52,10 +57,17 @@ export const ASSETS: Record<AssetKey, Asset> = {
   'board-cu-bottom': { file: 'board-cu-bottom.svg', w: 1456, h: 931, frame: FULL_FRAME },
   'board-silk': { file: 'board-silk.svg', w: 1456, h: 931, frame: FULL_FRAME },
   // 局部特写：以缺陷为中心、视野 7mm，px=900、留白 28 → 128.57px/mm
-  'zoom-silk': { file: 'zoom-silk.svg', w: 956, h: 650 },
-  'zoom-via': { file: 'zoom-via.svg', w: 956, h: 650 },
-  'zoom-width': { file: 'zoom-width.svg', w: 956, h: 650 },
-  'zoom-heat': { file: 'zoom-heat.svg', w: 956, h: 650 },
+  'zoom-silk': { file: 'zoom-silk.svg', w: 956, h: 668 },
+  'zoom-via': { file: 'zoom-via.svg', w: 956, h: 668 },
+  'zoom-width': { file: 'zoom-width.svg', w: 956, h: 668 },
+  'zoom-heat': { file: 'zoom-heat.svg', w: 956, h: 668 },
+
+  // 别人的板（MIT 开源）：原作者版 / 植入 2 处 / 按报告修完 + 两处特写
+  'ext-iot': { file: 'ext-iot.svg', w: 1456, h: 951 },
+  'ext-iot-defects': { file: 'ext-iot-defects.svg', w: 1456, h: 951 },
+  'ext-iot-fixed': { file: 'ext-iot-fixed.svg', w: 1456, h: 951 },
+  'ext-zoom-w01': { file: 'ext-zoom-w01.svg', w: 956, h: 668 },
+  'ext-zoom-v02': { file: 'ext-zoom-v02.svg', w: 956, h: 668 },
 };
 
 export const assetSrc = (k: AssetKey) => staticFile('assets/' + ASSETS[k].file);

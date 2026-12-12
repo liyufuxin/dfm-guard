@@ -148,12 +148,22 @@ function renderBoard({ model, layers = [1, 2, 3, 4], mask = 'green', zoom = null
     }
   }
 
-  // 问题标记
+  // 问题标记：双圈 + 十字。
+  // 单圈在深绿板底上几乎看不见（视频里缩到 1000px 宽时半径只剩 9px），所以放大到 0.9mm 等效，
+  // 外面再套一圈淡的，保证任何底色下都能一眼找到。
   for (const f of marks) {
     const x = X(f.x), y = Y(f.y);
     const c = INK[f.sev] || INK.P1;
-    el.push(`<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${Math.max(SCALE * 0.55, 9).toFixed(1)}" fill="none" stroke="${c}" stroke-width="2.4" opacity="0.95"/>`);
-    el.push(`<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="2.2" fill="${c}"/>`);
+    const r1 = Math.max(SCALE * 0.9, 14);
+    const r2 = r1 * 1.75;
+    el.push(`<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${r2.toFixed(1)}" fill="none" stroke="${c}" stroke-width="2.6" opacity="0.4"/>`);
+    el.push(`<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${r1.toFixed(1)}" fill="none" stroke="${c}" stroke-width="6" opacity="0.98"/>`);
+    el.push(`<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="4" fill="${c}"/>`);
+    const arm = r1 * 1.28;
+    el.push(`<line x1="${(x - arm).toFixed(2)}" y1="${y.toFixed(2)}" x2="${(x - r1 * 0.72).toFixed(2)}" y2="${y.toFixed(2)}" stroke="${c}" stroke-width="5" opacity="0.92"/>`);
+    el.push(`<line x1="${(x + r1 * 0.72).toFixed(2)}" y1="${y.toFixed(2)}" x2="${(x + arm).toFixed(2)}" y2="${y.toFixed(2)}" stroke="${c}" stroke-width="5" opacity="0.92"/>`);
+    el.push(`<line x1="${x.toFixed(2)}" y1="${(y - arm).toFixed(2)}" x2="${x.toFixed(2)}" y2="${(y - r1 * 0.72).toFixed(2)}" stroke="${c}" stroke-width="5" opacity="0.92"/>`);
+    el.push(`<line x1="${x.toFixed(2)}" y1="${(y + r1 * 0.72).toFixed(2)}" x2="${x.toFixed(2)}" y2="${(y + arm).toFixed(2)}" stroke="${c}" stroke-width="5" opacity="0.92"/>`);
   }
 
   if (chrome) el.push(`<text x="${pad}" y="18" fill="${INK.silkDim}" font-size="13">${esc(model.project?.pcb || 'PCB')} · ${box.w}×${box.h}mm</text>`);
@@ -166,7 +176,6 @@ const args = process.argv.slice(2);
 const ONLY = args.includes('--only') ? args[args.indexOf('--only') + 1] : null;
 const LIST = args.includes('--list');
 
-const EXT = process.env.EXT_BOARDS || 'C:/eda-ext';
 const proj555 = join(ROOT, 'examples', 'real-555-board');
 const projDefects = join(ROOT, 'examples', 'real-555-defects');
 
@@ -196,22 +205,46 @@ for (const [name, rule] of [['zoom-silk', 'DFM-S01'], ['zoom-via', 'DFM-V02'], [
   }, `特写 · ${rule}`);
 }
 
-// 外部真实板（MIT · linxi27667/agent-eda-flow）
-for (const [name, dir, note] of [
-  ['ext-mcu4', 'c2', '4 层 MCU 板'],
-  ['ext-iot', 'c4', '4 层工业 IoT'],
-  ['ext-io', 'c3', '工业 IO 模块'],
-]) {
-  const p = join(EXT, dir);
-  if (!existsSync(p)) continue;
+// 别人的板（MIT · linxi27667/agent-eda-flow）+ 我们植入的 2 处缺陷 + 修复版
+// 这是「同一套检查换一块板也一样能定位」的视觉证据，素材必须来自三个真实版本，不能画。
+const EXT_STATES = [
+  ['ext-iot', 'ext-4layer-iot', '4 层工业 IoT · 原作者版本'],
+  ['ext-iot-defects', 'ext-4layer-defects', '4 层工业 IoT · 植入 2 处'],
+  ['ext-iot-fixed', 'ext-4layer-fixed', '4 层工业 IoT · 按报告修完'],
+];
+for (const [name, dir, note] of EXT_STATES) {
+  const p = join(ROOT, 'examples', dir);
+  if (!existsSync(p)) { console.warn(`  跳过 ${name}：${p} 不存在`); continue; }
   try {
     const m = loadBoard(p).model;
-    add(name, { model: m, mask: 'green', px: 1400 }, note);
-    add(name + '-cu', { model: m, mask: 'green', layers: [1], px: 1400 }, note + ' · 顶层铜');
-    add(name + '-silk', { model: m, mask: 'green', layers: [3, 4], px: 1400 }, note + ' · 丝印');
+    const r = runRules(m);
+    add(name, {
+      model: m, mask: 'green', px: 1400,
+      // 只在植入版/修复版上打标记，原版的 11 条遗留问题不标，免得画面全是圈
+      marks: name === 'ext-iot' ? [] : r.findings.filter((f) => f.ruleId === 'DFM-W01' || f.ruleId === 'DFM-V02').map((f) => ({ x: f.location.x, y: f.location.y, sev: f.severity })),
+    }, note);
   } catch (e) {
     console.warn(`  跳过 ${name}：${e.message}`);
   }
+}
+
+// 两处植入缺陷的 7mm 特写 —— 用来证明「圈出来的位置就是改过的那一行」
+const EXT_ZOOMS = [
+  ['ext-zoom-w01', 'ext-4layer-defects', 'DFM-W01'],
+  ['ext-zoom-v02', 'ext-4layer-defects', 'DFM-V02'],
+];
+for (const [name, dir, rule] of EXT_ZOOMS) {
+  const p = join(ROOT, 'examples', dir);
+  if (!existsSync(p)) continue;
+  const m = loadBoard(p).model;
+  const f = runRules(m).findings.find((x) => x.ruleId === rule);
+  if (!f) continue;
+  add(name, {
+    model: m, mask: 'green', px: 900,
+    marks: [{ x: f.location.x, y: f.location.y, sev: f.severity }],
+    // 16mm 而非 7mm：这块板走线稀疏，7mm 视野里只剩两根孤线，看不出「在板上」
+    zoom: { cx: f.location.x, cy: f.location.y, mm: 16 },
+  }, `特写 · 别人板上的 ${rule}`);
 }
 
 if (LIST) {

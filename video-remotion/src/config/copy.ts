@@ -85,4 +85,23 @@ export const COPY = {
       { n: '2', head: '做得出来但难看', value: '0.31', unit: 'mm', basis: 'DFM-S01 · 丝印压焊盘' },
     ],
   },
+
+  s06: {
+    kicker: '六 / 换一块板',
+    title: '不是我画的板|一样查得出来',
+    /** 两块板的来源，必须点明，否则会被当成自己造的靶子 */
+    prov: [
+      { k: '板子来源', v: 'GitHub 开源工程 · MIT' },
+      { k: '板子规格', v: '4 层 · 61 × 38 mm' },
+      { k: '原作者遗留', v: '11 条' },
+    ],
+    /** 植入的两处 */
+    edits: [
+      { rule: 'DFM-W01', what: '走线 8mil → 3mil', at: '(24.38, 14.22)' },
+      { rule: 'DFM-V02', what: '钻孔 8mil → 14mil', at: '(32.00, 18.29)' },
+    ],
+    /** compare 的真实输出 */
+    compare: { from: 'FAIL(10)', to: 'FAIL(12)', verdict: 'REGRESSED', added: 2, removed: 0 },
+    footnote: '改了 2 行，工具指出的就是这 2 行',
+  },
 } as const;

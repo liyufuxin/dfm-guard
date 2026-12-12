@@ -544,6 +544,11 @@
 <text x="260.59" y="2487.52" fill="#CFC6B6" font-size="146.96" opacity="0.86" transform="rotate(0 260.59 2487.52)" dominant-baseline="middle">Q1</text>
 <text x="-126.32" y="2043.64" fill="#CFC6B6" font-size="146.96" opacity="0.86" transform="rotate(0 -126.32 2043.64)" dominant-baseline="middle">R8</text>
 <text x="316.51" y="2031.91" fill="#CFC6B6" font-size="146.96" opacity="0.86" transform="rotate(0 316.51 2031.91)" dominant-baseline="middle">LED1</text>
-<circle cx="478.00" cy="334.00" r="70.7" fill="none" stroke="#D9A03C" stroke-width="2.4" opacity="0.95"/>
-<circle cx="478.00" cy="334.00" r="2.2" fill="#D9A03C"/>
+<circle cx="478.00" cy="334.00" r="202.5" fill="none" stroke="#D9A03C" stroke-width="1.6" opacity="0.34"/>
+<circle cx="478.00" cy="334.00" r="115.7" fill="none" stroke="#D9A03C" stroke-width="3" opacity="0.98"/>
+<circle cx="478.00" cy="334.00" r="2.6" fill="#D9A03C"/>
+<line x1="329.89" y1="334.00" x2="394.69" y2="334.00" stroke="#D9A03C" stroke-width="2.4" opacity="0.9"/>
+<line x1="561.31" y1="334.00" x2="626.11" y2="334.00" stroke="#D9A03C" stroke-width="2.4" opacity="0.9"/>
+<line x1="478.00" y1="185.89" x2="478.00" y2="250.69" stroke="#D9A03C" stroke-width="2.4" opacity="0.9"/>
+<line x1="478.00" y1="417.31" x2="478.00" y2="482.11" stroke="#D9A03C" stroke-width="2.4" opacity="0.9"/>
 </svg>

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T16:21:27.463Z",
+  "generatedAt": "2026-12-12T05:00:11.639Z",
   "sources": [
     {
       "id": "real-555",
@@ -17,223 +17,58 @@
   ],
   "assets": [
     {
-      "name": "board-full",
-      "W": 1456,
-      "H": 961,
-      "kb": 69,
-      "note": "555 板 · 通过态",
-      "boardMm": {
-        "w": 40,
-        "h": 25
-      }
-    },
-    {
-      "name": "board-defects",
-      "W": 1456,
-      "H": 961,
-      "kb": 70,
-      "note": "555 板 · 缺陷态",
-      "boardMm": {
-        "w": 40,
-        "h": 25
-      }
-    },
-    {
-      "name": "board-cu-top",
-      "W": 1456,
-      "H": 961,
-      "kb": 56,
-      "note": "只顶层铜",
-      "boardMm": {
-        "w": 40,
-        "h": 25
-      }
-    },
-    {
-      "name": "board-cu-bottom",
-      "W": 1456,
-      "H": 961,
-      "kb": 23,
-      "note": "只底层铜",
-      "boardMm": {
-        "w": 40,
-        "h": 25
-      }
-    },
-    {
-      "name": "board-silk",
-      "W": 1456,
-      "H": 961,
-      "kb": 3,
-      "note": "只丝印",
-      "boardMm": {
-        "w": 40,
-        "h": 25
-      }
-    },
-    {
-      "name": "board-golden",
-      "W": 1456,
-      "H": 961,
-      "kb": 69,
-      "note": "白色阻焊",
-      "boardMm": {
-        "w": 40,
-        "h": 25
-      }
-    },
-    {
-      "name": "board-blue",
-      "W": 1456,
-      "H": 961,
-      "kb": 69,
-      "note": "蓝色阻焊",
-      "boardMm": {
-        "w": 40,
-        "h": 25
-      }
-    },
-    {
-      "name": "zoom-silk",
-      "W": 956,
-      "H": 668,
-      "kb": 71,
-      "note": "特写 · DFM-S01",
-      "boardMm": {
-        "w": 40,
-        "h": 25
-      }
-    },
-    {
-      "name": "zoom-via",
-      "W": 956,
-      "H": 668,
-      "kb": 71,
-      "note": "特写 · DFM-V02",
-      "boardMm": {
-        "w": 40,
-        "h": 25
-      }
-    },
-    {
-      "name": "zoom-width",
-      "W": 956,
-      "H": 668,
-      "kb": 70,
-      "note": "特写 · DFM-W01",
-      "boardMm": {
-        "w": 40,
-        "h": 25
-      }
-    },
-    {
-      "name": "zoom-heat",
-      "W": 956,
-      "H": 668,
-      "kb": 72,
-      "note": "特写 · DFM-C01",
-      "boardMm": {
-        "w": 40,
-        "h": 25
-      }
-    },
-    {
-      "name": "ext-mcu4",
-      "W": 1456,
-      "H": 968,
-      "kb": 7,
-      "note": "4 层 MCU 板",
-      "boardMm": {
-        "w": 55.88,
-        "h": 35.56
-      }
-    },
-    {
-      "name": "ext-mcu4-cu",
-      "W": 1456,
-      "H": 968,
-      "kb": 5,
-      "note": "4 层 MCU 板 · 顶层铜",
-      "boardMm": {
-        "w": 55.88,
-        "h": 35.56
-      }
-    },
-    {
-      "name": "ext-mcu4-silk",
-      "W": 1456,
-      "H": 968,
-      "kb": 2,
-      "note": "4 层 MCU 板 · 丝印",
-      "boardMm": {
-        "w": 55.88,
-        "h": 35.56
-      }
-    },
-    {
       "name": "ext-iot",
       "W": 1456,
       "H": 951,
       "kb": 7,
-      "note": "4 层工业 IoT",
+      "note": "4 层工业 IoT · 原作者版本",
       "boardMm": {
         "w": 60.96,
         "h": 38.1
       }
     },
     {
-      "name": "ext-iot-cu",
+      "name": "ext-iot-defects",
       "W": 1456,
       "H": 951,
-      "kb": 5,
-      "note": "4 层工业 IoT · 顶层铜",
+      "kb": 8,
+      "note": "4 层工业 IoT · 植入 2 处",
       "boardMm": {
         "w": 60.96,
         "h": 38.1
       }
     },
     {
-      "name": "ext-iot-silk",
+      "name": "ext-iot-fixed",
       "W": 1456,
       "H": 951,
-      "kb": 2,
-      "note": "4 层工业 IoT · 丝印",
+      "kb": 7,
+      "note": "4 层工业 IoT · 按报告修完",
       "boardMm": {
         "w": 60.96,
         "h": 38.1
       }
     },
     {
-      "name": "ext-io",
-      "W": 1456,
-      "H": 878,
-      "kb": 4,
-      "note": "工业 IO 模块",
+      "name": "ext-zoom-w01",
+      "W": 956,
+      "H": 668,
+      "kb": 8,
+      "note": "特写 · 别人板上的 DFM-W01",
       "boardMm": {
-        "w": 40.64,
-        "h": 22.86
+        "w": 60.96,
+        "h": 38.1
       }
     },
     {
-      "name": "ext-io-cu",
-      "W": 1456,
-      "H": 878,
-      "kb": 3,
-      "note": "工业 IO 模块 · 顶层铜",
+      "name": "ext-zoom-v02",
+      "W": 956,
+      "H": 668,
+      "kb": 8,
+      "note": "特写 · 别人板上的 DFM-V02",
       "boardMm": {
-        "w": 40.64,
-        "h": 22.86
-      }
-    },
-    {
-      "name": "ext-io-silk",
-      "W": 1456,
-      "H": 878,
-      "kb": 1,
-      "note": "工业 IO 模块 · 丝印",
-      "boardMm": {
-        "w": 40.64,
-        "h": 22.86
+        "w": 60.96,
+        "h": 38.1
       }
     }
   ]

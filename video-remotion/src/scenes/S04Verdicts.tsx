@@ -31,7 +31,7 @@ export const S04Verdicts: React.FC = () => {
     <AbsoluteFill>
       <Backdrop />
 
-      <Tag index="04 / 05" start={4} left={COPY.s04.kicker} />
+      <Tag index="04 / 06" start={4} left={COPY.s04.kicker} />
 
       {/* 标题：左上，只出现一次，不参与逐行节奏 */}
       <div

@@ -4,6 +4,7 @@
 素材是真实工程导出的 SVG 板图（`tools/render-assets.mjs` 生成），图片只作静态素材使用。
 
 - 分辨率 1920×1080，60fps
+- 当前样片 **35 秒 6 幕**（`Pilot`），覆盖推拉/层分解/数值/代码转场/外部板闭环
 - 每个镜头一个独立 Scene 组件，用 `<Sequence>` 拼时间线
 - 颜色 / 文案 / 时间线 / 素材路径 / 动效参数全部集中在 `src/config/`
 - 随机元素（颗粒、散点）用固定种子，重复渲染结果一致
@@ -82,7 +83,8 @@ video-remotion/
       ├─ S02Layers.tsx       层分解：三层 3D 视差拉开
       ├─ S03Zoom.tsx         局部推近：锚点锁定的连续放大 + 数值
       ├─ S04Verdicts.tsx     判定清单 + 计数滚动
-      └─ S05Code.tsx         终端逐字 → 硬切 → 引线标注
+      ├─ S05Code.tsx         终端逐字 → 硬切 → 引线标注
+      └─ S06OtherBoard.tsx   换一块别人的板，改 2 行照样指出来
 ```
 
 ---
@@ -110,7 +112,8 @@ video-remotion/
 |---|---|---|
 | 自家板 | `board-full` / `board-defects` / `board-cu-top` / `board-cu-bottom` / `board-silk` / `board-golden` / `board-blue` | `examples/real-555-*`，40×25mm，425 段走线、16 个过孔、69 个焊盘 |
 | 特写 | `zoom-silk` / `zoom-via` / `zoom-width` / `zoom-heat` | 同一块板的 5 处真实缺陷，视野 7mm |
-| 外部板 | `ext-mcu4` / `ext-iot` / `ext-io` 各带 `-cu` `-silk` | `linxi27667/agent-eda-flow`（MIT），4 层 MCU / 4 层工业 IoT / 工业 IO |
+| 外部板三态 | `ext-iot` / `ext-iot-defects` / `ext-iot-fixed` | `linxi27667/agent-eda-flow`（MIT）的 4 层工业 IoT 板 + 我们植入的 2 处 + 修复版 |
+| 外部板特写 | `ext-zoom-w01` / `ext-zoom-v02` | 植入的两处，视野 16mm（这块板走线稀，7mm 只剩孤线） |
 
 **为什么外部板只有 3 块**：EDA 客户端里其它工程都不可用 ——
 雪花灯、六灯管3D 的 `pcb/` 放的是符号库（`docType: SYMBOL`）不是 PCB；
@@ -119,6 +122,9 @@ video-remotion/
 
 外部板有个格式坑：`outline.box.y` 被写成板高（应为 0），按 outline 取视口会把整块板画到画布外。
 `render-assets.mjs` 的 `viewOf()` 会检测这种错位并改用图元 bbox 当视口。
+
+外部板的三态是用 `tools/gen-ext-defects.mjs` 生成的（改 2 行源文件：线宽 8→3mil、钻孔 8→14mil），
+闭环由 `test/ext-defects.test.mjs` 守住：植入后必须正好 +2 条、修复后必须回到母本的条数与规则分布。
 
 ---
 

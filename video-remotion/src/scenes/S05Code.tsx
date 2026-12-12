@@ -63,7 +63,7 @@ export const S05Code: React.FC = () => {
 
       {before ? (
         <>
-          <Tag index="05 / 05" start={4} left={COPY.s05.kicker} />
+          <Tag index="05 / 06" start={4} left={COPY.s05.kicker} />
           <Terminal
             lines={termLines}
             start={0.15 * fps}
@@ -111,7 +111,7 @@ export const S05Code: React.FC = () => {
             );
           })}
 
-          <Tag index="05 / 05" start={Math.round(cutFrame)} left="同一条命令，图上说话" />
+          <Tag index="05 / 06" start={Math.round(cutFrame)} left="同一条命令，图上说话" />
         </>
       )}
     </AbsoluteFill>

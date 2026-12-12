@@ -108,7 +108,7 @@ export const S03Zoom: React.FC = () => {
         }}
       />
     
-      <Tag index="03 / 05" start={4} left={COPY.s03.kicker} />
+      <Tag index="03 / 06" start={4} left={COPY.s03.kicker} />
 
       {/* 特写角标：贴着特写左上角 */}
       <div

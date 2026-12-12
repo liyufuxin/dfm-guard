@@ -36,7 +36,7 @@ export const S01Open: React.FC = () => {
       {/* 板图压在右下，把左下留给标题 */}
       <BoardShot asset="board-full" cx={1352} cy={boardY} width={boardW} opacity={boardOpacity * 0.96} shadow />
 
-      <Tag index="01 / 05" start={6} left="dfm-guard" />
+      <Tag index="01 / 06" start={6} left="dfm-guard" />
 
       <div style={{ position: 'absolute', left: STAGE.padX, top: 292 }}>
         <div

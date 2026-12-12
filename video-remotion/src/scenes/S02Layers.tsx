@@ -100,7 +100,7 @@ export const S02Layers: React.FC = () => {
         })}
       </div>
 
-      <Tag index="02 / 05" start={6} left={COPY.s02.kicker} />
+      <Tag index="02 / 06" start={6} left={COPY.s02.kicker} />
 
       {/* 幕标题放左下，和右上标签形成对角 */}
       <div style={{ position: 'absolute', left: STAGE.padX, bottom: 96 }}>

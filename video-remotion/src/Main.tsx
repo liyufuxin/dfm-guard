@@ -12,6 +12,7 @@ import { S02Layers } from './scenes/S02Layers';
 import { S03Zoom } from './scenes/S03Zoom';
 import { S04Verdicts } from './scenes/S04Verdicts';
 import { S05Code } from './scenes/S05Code';
+import { S06OtherBoard } from './scenes/S06OtherBoard';
 
 const SCENE_MAP: Record<string, React.FC> = {
   S01: S01Open,
@@ -19,6 +20,7 @@ const SCENE_MAP: Record<string, React.FC> = {
   S03: S03Zoom,
   S04: S04Verdicts,
   S05: S05Code,
+  S06: S06OtherBoard,
 };
 
 export const Main: React.FC = () => (
